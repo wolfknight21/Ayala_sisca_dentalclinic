@@ -6,6 +6,7 @@ import { useSesion } from "@/components/dashboard/contexto"
 import { Campo } from "@/components/shared/campo"
 import { ConfirmarEliminacion } from "@/components/shared/confirmar"
 import { FiltroCodigoNombre } from "@/components/shared/filtro-codigo-nombre"
+import { MatrizFunciones } from "@/components/shared/matriz-funciones"
 import { Pagina } from "@/components/shared/pagina"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -14,7 +15,7 @@ import { Checkbox } from "@/components/ui/checkbox"
 import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { eliminarUsuario, guardarUsuario } from "@/lib/actions/administracion"
-import type { Rol, Usuario } from "@/lib/types"
+import type { Permiso, RolConPermisos, Usuario } from "@/lib/types"
 import { useAccion } from "@/lib/usar-accion"
 import { contiene } from "@/lib/utils"
 
@@ -23,7 +24,9 @@ const VACIO = {
   bloqueado: false, roles: [] as string[],
 }
 
-export function UsuariosCliente({ usuarios, roles }: { usuarios: Usuario[]; roles: Rol[] }) {
+export function UsuariosCliente({ usuarios, roles, permisos }: {
+  usuarios: Usuario[]; roles: RolConPermisos[]; permisos: Permiso[]
+}) {
   const { sesion } = useSesion()
   const { pendiente, ejecutar } = useAccion()
   const [filtro, setFiltro] = useState({ codigo: "", nombre: "" })
@@ -109,38 +112,28 @@ export function UsuariosCliente({ usuarios, roles }: { usuarios: Usuario[]; role
               <Campo etiqueta={actual ? "Contraseña nueva" : "Contraseña *"} type="password" autoComplete="new-password" minLength={8}
                 required={!actual} placeholder={actual ? "Déjala vacía para no cambiarla" : "Mínimo 8 caracteres"}
                 valor={form.contrasena} onCambio={(v) => poner({ contrasena: v })} />
-              <div className="flex items-center gap-2">
-                <Checkbox id="bloqueado" checked={form.bloqueado} disabled={actual?.id === sesion.id} onCheckedChange={(v) => poner({ bloqueado: v === true })} />
-                <Label htmlFor="bloqueado" className="cursor-pointer">Bloqueado</Label>
-              </div>
               <p className="text-xs text-muted-foreground">La persona inicia sesión con su email y contraseña.</p>
+              <div className="flex items-start gap-2">
+                <Checkbox id="bloqueado" className="mt-0.5" checked={form.bloqueado} disabled={actual?.id === sesion.id} aria-describedby="bloqueado-ayuda"
+                  onCheckedChange={(v) => poner({ bloqueado: v === true })} />
+                <div className="space-y-1">
+                  <Label htmlFor="bloqueado" className="cursor-pointer">Bloqueado</Label>
+                  <p id="bloqueado-ayuda" className="text-xs text-muted-foreground">
+                    No podrá entrar a SISCA, pero sus datos y su historial se conservan. Desmárcalo para devolverle el acceso.
+                  </p>
+                </div>
+              </div>
             </CardContent>
           </Card>
 
           <Card className="entrar entrar-3 border-border/50">
-            <CardHeader><CardTitle className="text-lg">Roles Asignados por Usuario</CardTitle></CardHeader>
+            <CardHeader>
+              <CardTitle className="text-lg">Roles Asignados por Usuario</CardTitle>
+              <p className="text-sm text-muted-foreground mt-1">Marca el rol y revisa qué funciones permite. Con varios roles se suman.</p>
+            </CardHeader>
             <CardContent>
-              <div className="rounded-lg border border-border overflow-hidden">
-                <Table>
-                  <TableHeader>
-                    <TableRow className="bg-muted/50">
-                      <TableHead>CodRol</TableHead><TableHead>Nombre</TableHead><TableHead className="text-center">Seleccionar</TableHead>
-                    </TableRow>
-                  </TableHeader>
-                  <TableBody>
-                    {roles.map((r) => (
-                      <TableRow key={r.id}>
-                        <TableCell className="font-medium">{r.codigo}</TableCell>
-                        <TableCell>{r.nombre}</TableCell>
-                        <TableCell className="text-center">
-                          <Checkbox aria-label={`Rol ${r.nombre}`} checked={form.roles.includes(r.id)}
-                            onCheckedChange={(v) => poner({ roles: v ? [...form.roles, r.id] : form.roles.filter((x) => x !== r.id) })} />
-                        </TableCell>
-                      </TableRow>
-                    ))}
-                  </TableBody>
-                </Table>
-              </div>
+              <MatrizFunciones roles={roles} permisos={permisos}
+                seleccion={{ elegidos: form.roles, onCambio: (nuevos) => poner({ roles: nuevos }) }} />
               <div className="flex flex-wrap gap-3 mt-4">
                 <Button type="button" onClick={nuevo} variant="outline" className="flex-1"><UserPlus /> Nuevo Usuario</Button>
                 <Button disabled={pendiente} className="flex-1">{pendiente ? <Loader2 className="animate-spin" /> : <Save />} Guardar</Button>

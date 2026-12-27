@@ -5,6 +5,7 @@ import { Loader2, Save, Shield, Trash2 } from "lucide-react"
 import { Campo } from "@/components/shared/campo"
 import { ConfirmarEliminacion } from "@/components/shared/confirmar"
 import { FiltroCodigoNombre } from "@/components/shared/filtro-codigo-nombre"
+import { MatrizFunciones } from "@/components/shared/matriz-funciones"
 import { Pagina } from "@/components/shared/pagina"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -129,6 +130,14 @@ export function RolesCliente({ roles, permisos }: { roles: RolConPermisos[]; per
           </CardContent>
         </Card>
       </form>
+
+      <Card className="entrar entrar-3 border-border/50 mt-6">
+        <CardHeader>
+          <CardTitle className="text-lg">Matriz de Funciones por Rol</CardTitle>
+          <p className="text-sm text-muted-foreground mt-1">Compara lo que puede hacer cada rol. Para cambiarlo, selecciona el rol arriba y marca sus permisos.</p>
+        </CardHeader>
+        <CardContent><MatrizFunciones roles={roles} permisos={permisos} /></CardContent>
+      </Card>
 
       <ConfirmarEliminacion abierto={!!borrar} que={`el rol ${borrar?.nombre}`} onCancelar={() => setBorrar(null)}
         onConfirmar={() => { const r = borrar!; setBorrar(null); ejecutar(() => eliminarRol(r.id), nuevo) }} />

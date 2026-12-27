@@ -95,6 +95,13 @@ test("Recordarme decide si la sesión sobrevive al cierre del navegador", async 
 test("administrador crea usuarios y roles", async ({ page }) => {
   await entrar(page, ADMIN)
   await ir(page, "Usuarios")
+  // La matriz muestra lo que permite cada rol y lo que podrá hacer la persona.
+  const funcion = (n: string) => page.getByRole("img", { name: n, exact: true })
+  await expect(funcion("Odontólogos, Gestionar Usuarios: no")).toBeVisible()
+  await expect(funcion("Este usuario, Agendar Citas: no")).toBeVisible()
+  await page.getByRole("checkbox", { name: "Rol Asistente" }).click()
+  await expect(funcion("Este usuario, Agendar Citas: sí")).toBeVisible()
+  await expect(funcion("Este usuario, Ver Auditoría: no")).toBeVisible()
   await crearUsuario(page, "Ana", "Martínez", DOCTORA, "Odontólogos")
   await crearUsuario(page, "Luis", "Soto", ASISTENTE, "Asistente")
   await page.getByLabel("Buscar por nombre").fill("martinez")
