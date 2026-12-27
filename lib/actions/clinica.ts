@@ -1,0 +1,112 @@
+"use server"
+
+import { revalidatePath } from "next/cache"
+import { z } from "zod"
+import { createClient } from "@/lib/supabase/server"
+import { ESTADOS_CITA, OCLUSIONES, TIPOS_CONSULTA, type Resultado } from "@/lib/types"
+import { explicar, fallo, resultadoFilas, validar } from "./comun"
+
+const fecha = (m: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, m)
+const hora = (m: string) => z.string().regex(/^\d{2}:\d{2}(:\d{2})?$/, m)
+const texto = (max = 200) => z.string().trim().max(max, "Un campo es demasiado largo.")
+const opcional = (max?: number) => texto(max).transform((v) => v || null)
+
+const esquemaCita = z.object({
+  id: z.uuid().nullable(),
+  fecha_cita: fecha("Indica la fecha de la cita."),
+  hora_inicio: hora("Indica la hora de inicio."),
+  hora_fin: z.union([hora("Hora de fin no válida."), z.literal("")]).transform((v) => v || null),
+  paciente_nombre: texto().min(1, "Indica el nombre del paciente."),
+  telefono: opcional(30),
+  tipo_consulta: z.enum(TIPOS_CONSULTA, "Selecciona el tipo de consulta."),
+  /** Ausente = no cambiar el doctor que ya tenía. */
+  doctor_id: z.uuid().nullable().optional(),
+  estado: z.enum(ESTADOS_CITA),
+})
+
+export async function guardarCita(entrada: z.input<typeof esquemaCita>): Promise<Resultado> {
+  const v = validar(esquemaCita, entrada)
+  if ("error" in v) return fallo(v.error)
+  const { id, doctor_id, ...cita } = v.datos
+  const supabase = await createClient()
+
+  let doctor: { doctor_id?: string | null; doctor_nombre?: string | null } = {}
+  if (doctor_id === null) doctor = { doctor_id: null, doctor_nombre: null }
+  else if (doctor_id) {
+    const { data } = await supabase.rpc("listar_doctores")
+    const d = (data as { id: string; nombre: string }[] | null)?.find((x) => x.id === doctor_id)
+    if (!d) return fallo("Ese doctor ya no está disponible.")
+    doctor = { doctor_id: d.id, doctor_nombre: d.nombre }
+  }
+
+  const fila = { ...cita, ...doctor }
+  const r = id
+    ? await supabase.from("appointments").update(fila).eq("id", id).select("no_cita")
+    : await supabase.from("appointments").insert(fila).select("no_cita")
+  return resultadoFilas(r, `Cita ${r.data?.[0]?.no_cita} guardada.`)
+}
+
+export async function eliminarCita(id: string): Promise<Resultado> {
+  const supabase = await createClient()
+  return resultadoFilas(await supabase.from("appointments").delete().eq("id", id).select("id"), "Cita eliminada.")
+}
+
+const esquemaExpediente = z.object({
+  id: z.uuid().nullable(),
+  no_cita: texto(20),
+  paciente: texto().min(1, "Indica el nombre del paciente."),
+  edad: z.number().int().min(0, "Edad no válida.").max(130, "Edad no válida.").nullable(),
+  sexo: z.enum(["Masculino", "Femenino"]),
+  telefono: texto(30),
+  nombre_medico: texto(),
+  motivo_consulta: texto(2000),
+  historia_medica: z.record(z.string(), z.boolean()),
+  historia_odontologica: z.record(z.string(), z.boolean()),
+  dolor_dentario: texto(500),
+  otras: texto(2000),
+  evaluacion_oclusion: z.enum(OCLUSIONES.map((o) => o.value)),
+  observaciones: texto(5000),
+  odontograma: z
+    .array(z.object({ id: z.number().int(), condition: z.enum(["caries", "extraccion", "tratamiento", "corona", "puente"]) }))
+    .max(32),
+})
+
+export async function guardarExpediente(entrada: z.input<typeof esquemaExpediente>): Promise<Resultado> {
+  const v = validar(esquemaExpediente, entrada)
+  if ("error" in v) return fallo(v.error)
+  const supabase = await createClient()
+  const { data, error } = await supabase.rpc("guardar_expediente", { datos: v.datos })
+  if (error) return fallo(explicar(error))
+  revalidatePath("/dashboard", "layout")
+  return { ok: true, mensaje: `Expediente ${data} guardado.` }
+}
+
+export async function eliminarExpediente(id: string): Promise<Resultado> {
+  const supabase = await createClient()
+  return resultadoFilas(await supabase.from("clinical_records").delete().eq("id", id).select("id"), "Expediente eliminado.")
+}
+
+const esquemaTratamiento = z.object({
+  id: z.uuid().nullable(),
+  record_id: z.uuid("Selecciona el expediente."),
+  fecha_tratamiento: fecha("Indica la fecha del tratamiento."),
+  pieza: z.number().int().nullable(),
+  tratamiento: texto(2000).min(1, "Describe el tratamiento."),
+  valor: z.number("Indica el valor.").positive("El valor debe ser mayor que cero.").max(9_999_999_999, "El valor es demasiado alto."),
+})
+
+export async function guardarTratamiento(entrada: z.input<typeof esquemaTratamiento>): Promise<Resultado> {
+  const v = validar(esquemaTratamiento, entrada)
+  if ("error" in v) return fallo(v.error)
+  const { id, ...fila } = v.datos
+  const supabase = await createClient()
+  const r = id
+    ? await supabase.from("treatments").update(fila).eq("id", id).select("no_tratamiento")
+    : await supabase.from("treatments").insert(fila).select("no_tratamiento")
+  return resultadoFilas(r, `Tratamiento ${r.data?.[0]?.no_tratamiento} guardado.`)
+}
+
+export async function eliminarTratamiento(id: string): Promise<Resultado> {
+  const supabase = await createClient()
+  return resultadoFilas(await supabase.from("treatments").delete().eq("id", id).select("id"), "Tratamiento eliminado.")
+}
