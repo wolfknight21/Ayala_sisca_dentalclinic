@@ -1,24 +1,31 @@
 "use client"
 
-import { useEffect, useState } from "react"
+import { useEffect, useLayoutEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import LoginForm from "@/components/login-form"
-import { useIconoPestana } from "@/components/shared/icono-pestana"
+import { usePestana } from "@/components/shared/pestana"
 import { MOTIVO } from "@/lib/actions/acceso"
-import { NEGOCIO_BASE, obtenerNegocio } from "@/lib/datos"
+import { NEGOCIO_BASE, negocioGuardado, obtenerNegocio } from "@/lib/datos"
+import type { Negocio } from "@/lib/types"
 import { supabase } from "@/lib/supabase"
 
 export default function LoginPage() {
   const router = useRouter()
-  const [negocio, setNegocio] = useState(NEGOCIO_BASE)
+  const [negocio, setNegocio] = useState<Negocio | null>(null)
   const [porInactividad, setPorInactividad] = useState(false)
-  useIconoPestana(negocio === NEGOCIO_BASE ? undefined : negocio.logo)
+  usePestana(negocio)
+
+  // Antes de pintar la pantalla, para que no aparezca otro logotipo mientras responde el servidor.
+  useLayoutEffect(() => setNegocio(negocioGuardado()), [])
 
   useEffect(() => {
     setPorInactividad(sessionStorage.getItem(MOTIVO) === "inactividad")
     void supabase.auth.getSession().then(({ data }) => { if (data.session) router.replace("/dashboard") })
-    // Sin conexión se muestra el nombre base: no impide entrar.
-    obtenerNegocio().then(setNegocio, console.error)
+    // Sin conexión se muestran los datos guardados o el nombre base: no impide entrar.
+    obtenerNegocio().then(setNegocio, (e) => {
+      console.error(e)
+      setNegocio((n) => n ?? NEGOCIO_BASE)
+    })
   }, [router])
 
   return (

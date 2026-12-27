@@ -25,7 +25,25 @@ export async function obtenerNegocio(): Promise<Negocio> {
   const { data, error } = await supabase.from("business_settings")
     .select("nombre_comercial, direccion, telefono, correo_soporte, logo").maybeSingle()
   if (error) throw new Error(error.message)
-  return data ?? NEGOCIO_BASE
+  const negocio = data ?? NEGOCIO_BASE
+  try {
+    localStorage.setItem(NEGOCIO_GUARDADO, JSON.stringify(negocio))
+  } catch {
+    // Sin almacenamiento, el inicio de sesión espera la respuesta del servidor.
+  }
+  return negocio
+}
+
+const NEGOCIO_GUARDADO = "sisca-negocio"
+
+/** Los datos públicos de la última visita, para mostrar el logotipo correcto sin esperar al servidor. */
+export function negocioGuardado(): Negocio | null {
+  try {
+    const guardado = JSON.parse(localStorage.getItem(NEGOCIO_GUARDADO) ?? "null")
+    return typeof guardado?.nombre_comercial === "string" ? guardado : null
+  } catch {
+    return null
+  }
 }
 
 export async function obtenerEstadisticas(): Promise<{ usuarios: number; roles: number; permisos: number } | null> {

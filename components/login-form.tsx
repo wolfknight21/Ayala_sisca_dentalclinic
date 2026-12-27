@@ -15,7 +15,7 @@ import type { Negocio } from "@/lib/types"
 
 export default function LoginForm({
   negocio, porInactividad, anio,
-}: { negocio: Negocio; porInactividad: boolean; anio: number }) {
+}: { negocio: Negocio | null; porInactividad: boolean; anio: number }) {
   const router = useRouter()
   const [mostrar, setMostrar] = useState(false)
   const [email, setEmail] = useState("")
@@ -39,9 +39,12 @@ export default function LoginForm({
     <div className="w-full max-w-md entrar">
       <Card className="shadow-2xl border-border">
         <CardHeader className="space-y-4">
-          <Logo logo={negocio.logo} nombre={negocio.nombre_comercial} className="mx-auto w-20 h-20 shadow-lg" />
+          {/* Mientras no se conocen los datos de la clínica se reserva el espacio, sin mostrar otro logotipo. */}
+          {negocio
+            ? <Logo logo={negocio.logo} nombre={negocio.nombre_comercial} className="mx-auto w-20 h-20 shadow-lg" />
+            : <div className="mx-auto w-20 h-20 rounded-lg bg-muted animate-pulse" aria-hidden />}
           <div className="text-center space-y-2">
-            <CardTitle className="text-3xl font-bold text-foreground">{negocio.nombre_comercial}</CardTitle>
+            <CardTitle className="text-3xl font-bold text-foreground">{negocio?.nombre_comercial ?? "\u00a0"}</CardTitle>
             <CardDescription className="text-lg text-muted-foreground font-medium">
               SISCA - Sistema de Gestión
             </CardDescription>
@@ -111,7 +114,7 @@ export default function LoginForm({
       </Card>
 
       <p className="text-center mt-6 text-sm text-muted-foreground">
-        © {anio} {negocio.nombre_comercial}, SISCA. Todos los derechos reservados.
+        © {anio} {negocio && `${negocio.nombre_comercial}, `}SISCA. Todos los derechos reservados.
       </p>
 
       <Dialog open={soporte} onOpenChange={setSoporte}>
@@ -119,16 +122,16 @@ export default function LoginForm({
           <DialogHeader>
             <DialogTitle>Contactar soporte</DialogTitle>
             <DialogDescription>
-              {negocio.correo_soporte || negocio.telefono
+              {negocio?.correo_soporte || negocio?.telefono
                 ? "Escríbenos o llámanos y te ayudamos a entrar."
                 : "Pide ayuda al administrador de SISCA en tu clínica."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 text-sm">
-            {negocio.correo_soporte && (
+            {negocio?.correo_soporte && (
               <p>Correo: <a className="text-accent hover:underline" href={`mailto:${negocio.correo_soporte}`}>{negocio.correo_soporte}</a></p>
             )}
-            {negocio.telefono && (
+            {negocio?.telefono && (
               <p>Teléfono: <a className="text-accent hover:underline" href={`tel:${negocio.telefono.replace(/[^\d+]/g, "")}`}>{negocio.telefono}</a></p>
             )}
           </div>

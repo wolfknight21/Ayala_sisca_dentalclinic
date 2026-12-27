@@ -29,13 +29,13 @@ export function DashboardNav() {
 
   return (
     <header className="sticky top-0 z-50 w-full border-b border-border/40 bg-background/95 backdrop-blur supports-[backdrop-filter]:bg-background/60">
-      <div className="contenido flex h-16 items-center justify-between">
-        <Link href="/dashboard" className="flex items-center gap-2">
-          <Logo logo={negocio.logo} nombre={negocio.nombre_comercial} className="w-8 h-8" />
-          <span className="font-semibold text-lg hidden sm:inline-block">SISCA</span>
+      <div className="contenido flex h-16 items-center justify-between gap-3">
+        <Link href="/dashboard" className="flex min-w-0 items-center gap-2" title={negocio.nombre_comercial}>
+          <Logo logo={negocio.logo} nombre={negocio.nombre_comercial} className="w-8 h-8 shrink-0" />
+          <span className="truncate font-semibold sm:text-lg">{negocio.nombre_comercial}</span>
         </Link>
 
-        <nav className="hidden xl:flex items-center gap-1">
+        <nav className="hidden xl:flex shrink-0 items-center gap-1">
           {principales.map(({ href, label, icon: Icon }) => (
             <Button key={href} asChild variant={activa(href) ? "secondary" : "ghost"} size="sm">
               <Link href={href} aria-current={activa(href) ? "page" : undefined}><Icon /> {label}</Link>
@@ -43,7 +43,7 @@ export function DashboardNav() {
           ))}
         </nav>
 
-        <div className="flex items-center gap-2">
+        <div className="flex shrink-0 items-center gap-2">
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button variant="ghost" aria-label="Menú del usuario">

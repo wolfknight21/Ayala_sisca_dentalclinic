@@ -5,7 +5,7 @@ import { CierreInactividad } from "@/components/dashboard/cierre-inactividad"
 import { ProveedorSesion } from "@/components/dashboard/contexto"
 import { DashboardNav } from "@/components/dashboard/dashboard-nav"
 import { Cargando, ErrorCarga } from "@/components/shared/estados"
-import { useIconoPestana } from "@/components/shared/icono-pestana"
+import { usePestana } from "@/components/shared/pestana"
 import { TarjetaAcceso } from "@/components/shared/tarjeta-acceso"
 import { Button } from "@/components/ui/button"
 import { cerrarSesion, irAlInicio, obtenerSesion } from "@/lib/actions/acceso"
@@ -27,7 +27,7 @@ export default function DashboardLayout({ children }: { children: React.ReactNod
 
 function Panel({ children }: { children: React.ReactNode }) {
   const { datos, error, reintentar } = useDatos(() => Promise.all([obtenerSesion(), obtenerNegocio()]))
-  useIconoPestana(datos?.[1].logo)
+  usePestana(datos?.[1])
   if (error) return <ErrorCarga reintentar={reintentar} />
   if (!datos) return <Cargando />
   const [sesion, negocio] = datos

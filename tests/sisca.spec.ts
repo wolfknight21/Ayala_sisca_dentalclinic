@@ -423,7 +423,7 @@ test("bloquear corta el acceso de inmediato y eliminar queda en auditoría", asy
   await expect(page.getByRole("row").nth(1)).toContainText(ADMIN)
 })
 
-test("configuración del negocio se refleja en el inicio de sesión y en la pestaña", async ({ page, context }) => {
+test("configuración del negocio se refleja en el inicio de sesión y en la pestaña", async ({ page, context, browser }) => {
   await entrar(page, ADMIN)
   await page.getByRole("button", { name: "Menú del usuario" }).click()
   await page.getByRole("menuitem", { name: "Configuración" }).click()
@@ -437,7 +437,11 @@ test("configuración del negocio se refleja en el inicio de sesión y en la pest
   const icono = (p: Page) => p.locator('link[rel="icon"]')
   const otra = await context.newPage()
   await otra.goto("./")
-  for (const p of [page, otra]) await expect(icono(p)).toHaveAttribute("href", /^data:image\/png/)
+  for (const p of [page, otra]) {
+    await expect(icono(p)).toHaveAttribute("href", /^data:image\/png/)
+    await expect(p).toHaveTitle("Clínica Ayala Prueba")
+  }
+  await expect(page.getByRole("link", { name: "Clínica Ayala Prueba" }).getByText("Clínica Ayala Prueba")).toBeVisible()
   await page.getByRole("button", { name: "Quitar" }).click()
   await page.getByRole("button", { name: "Guardar" }).click()
   for (const p of [page, otra]) await expect(icono(p)).toHaveAttribute("href", /icon\.svg$/)
@@ -450,6 +454,15 @@ test("configuración del negocio se refleja en el inicio de sesión y en la pest
   await page.getByRole("menuitem", { name: "Cerrar Sesión" }).click()
   await expect(page.getByText("Clínica Ayala Prueba", { exact: true })).toBeVisible()
   await expect(page.getByRole("img", { name: "Clínica Ayala Prueba" })).toBeVisible()
+  // Con el servidor lento aparece de una vez el logotipo guardado; en la primera visita, un espacio vacío.
+  const nueva = await (await browser.newContext()).newPage()
+  for (const p of [page, nueva]) await p.route("**/business_settings*", () => {})
+  await page.reload()
+  await expect(page.getByRole("img", { name: "Clínica Ayala Prueba" })).toBeVisible()
+  await nueva.goto(BASE)
+  await expect(nueva.getByLabel("Correo Electrónico")).toBeVisible()
+  await expect(nueva.locator(".bg-primary.rounded-full")).toHaveCount(0)
+  await nueva.context().close()
   await page.getByRole("button", { name: "Contactar soporte" }).click()
   await expect(page.getByRole("link", { name: "soporte@clinicaayala.test" })).toBeVisible()
 })
