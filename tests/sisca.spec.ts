@@ -252,11 +252,12 @@ test("ficha del paciente y reportes en PDF", async ({ page }) => {
     expect(readFileSync(ruta).subarray(0, 5).toString()).toBe("%PDF-")
   }
   await guardado("PDF de EXP001", /^ficha-EXP001\.pdf$/, "test-results/ficha.pdf")
-  await page.getByRole("button", { name: "Imprimir EXP001" }).click()
-  await expect(page.locator("iframe#impresion")).toBeAttached()
   await page.getByRole("button", { name: "Editar EXP001" }).click()
   await expect(page.getByRole("row", { name: "Total 470.30" })).toBeVisible()
   await guardado("Descargar PDF", /^ficha-EXP001\.pdf$/, "test-results/ficha-abierta.pdf")
+  // Imprimir va al final: el diálogo de impresión detiene la página.
+  await page.getByRole("button", { name: "Imprimir EXP001" }).click()
+  await expect(page.locator("iframe#impresion")).toBeAttached()
 
   await page.goto("./dashboard/reportes?desde=2026-01-01&hasta=2027-12-31")
   await expect(page.getByRole("row", { name: /^Completada 1$/ })).toBeVisible()
@@ -422,7 +423,7 @@ test("bloquear corta el acceso de inmediato y eliminar queda en auditoría", asy
   await expect(page.getByRole("row").nth(1)).toContainText(ADMIN)
 })
 
-test("configuración del negocio se refleja en el inicio de sesión", async ({ page }) => {
+test("configuración del negocio se refleja en el inicio de sesión y en la pestaña", async ({ page, context }) => {
   await entrar(page, ADMIN)
   await page.getByRole("button", { name: "Menú del usuario" }).click()
   await page.getByRole("menuitem", { name: "Configuración" }).click()
@@ -432,6 +433,19 @@ test("configuración del negocio se refleja en el inicio de sesión", async ({ p
   await expect(page.getByRole("button", { name: "Quitar" })).toBeVisible()
   await page.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Configuración guardada.")).toBeVisible()
+  // El icono de la pestaña sigue al logotipo guardado, aquí y en las demás pestañas.
+  const icono = (p: Page) => p.locator('link[rel="icon"]')
+  const otra = await context.newPage()
+  await otra.goto("./")
+  for (const p of [page, otra]) await expect(icono(p)).toHaveAttribute("href", /^data:image\/png/)
+  await page.getByRole("button", { name: "Quitar" }).click()
+  await page.getByRole("button", { name: "Guardar" }).click()
+  for (const p of [page, otra]) await expect(icono(p)).toHaveAttribute("href", /icon\.svg$/)
+  await otra.close()
+  await page.locator("input[type=file]").setInputFiles("public/apple-icon.png")
+  await expect(page.getByRole("button", { name: "Quitar" })).toBeVisible()
+  await page.getByRole("button", { name: "Guardar" }).click()
+  await expect(icono(page)).toHaveAttribute("href", /^data:image\/png/)
   await page.getByRole("button", { name: "Menú del usuario" }).click()
   await page.getByRole("menuitem", { name: "Cerrar Sesión" }).click()
   await expect(page.getByText("Clínica Ayala Prueba", { exact: true })).toBeVisible()

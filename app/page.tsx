@@ -3,6 +3,7 @@
 import { useEffect, useState } from "react"
 import { useRouter } from "next/navigation"
 import LoginForm from "@/components/login-form"
+import { useIconoPestana } from "@/components/shared/icono-pestana"
 import { MOTIVO } from "@/lib/actions/acceso"
 import { NEGOCIO_BASE, obtenerNegocio } from "@/lib/datos"
 import { supabase } from "@/lib/supabase"
@@ -11,6 +12,7 @@ export default function LoginPage() {
   const router = useRouter()
   const [negocio, setNegocio] = useState(NEGOCIO_BASE)
   const [porInactividad, setPorInactividad] = useState(false)
+  useIconoPestana(negocio === NEGOCIO_BASE ? undefined : negocio.logo)
 
   useEffect(() => {
     setPorInactividad(sessionStorage.getItem(MOTIVO) === "inactividad")
