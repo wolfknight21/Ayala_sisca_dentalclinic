@@ -46,7 +46,7 @@ export default function LoginForm({
           <div className="text-center space-y-2">
             <CardTitle className="text-3xl font-bold text-foreground">{negocio?.nombre_comercial ?? "\u00a0"}</CardTitle>
             <CardDescription className="text-lg text-muted-foreground font-medium">
-              SISCA - Sistema de Gestión
+              Sistema de Gestión
             </CardDescription>
           </div>
         </CardHeader>
@@ -114,7 +114,7 @@ export default function LoginForm({
       </Card>
 
       <p className="text-center mt-6 text-sm text-muted-foreground">
-        © {anio} {negocio && `${negocio.nombre_comercial}, `}SISCA. Todos los derechos reservados.
+        © {anio} {negocio && `${negocio.nombre_comercial}. `}Todos los derechos reservados.
       </p>
 
       <Dialog open={soporte} onOpenChange={setSoporte}>
@@ -124,7 +124,7 @@ export default function LoginForm({
             <DialogDescription>
               {negocio?.correo_soporte || negocio?.telefono
                 ? "Escríbenos o llámanos y te ayudamos a entrar."
-                : "Pide ayuda al administrador de SISCA en tu clínica."}
+                : "Pide ayuda al administrador del sistema en tu clínica."}
             </DialogDescription>
           </DialogHeader>
           <div className="space-y-2 text-sm">

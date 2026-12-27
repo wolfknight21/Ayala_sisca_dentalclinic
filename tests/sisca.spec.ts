@@ -298,7 +298,7 @@ test("copias: descargar, Excel, restaurar y rechazar archivos ajenos", async ({ 
   const archivo = page.getByLabel("Archivo de la copia")
   const restaurar = page.getByRole("button", { name: "Restaurar", exact: true })
   await archivo.setInputFiles({ name: "otro.json", mimeType: "application/json", buffer: Buffer.from("{}") })
-  await expect(page.getByText("El archivo no es una copia de seguridad de SISCA.")).toBeVisible()
+  await expect(page.getByText("El archivo no es una copia de seguridad de este sistema.")).toBeVisible()
   await expect(restaurar).toBeDisabled()
 
   // Una copia dañada no cambia nada.
@@ -313,7 +313,7 @@ test("copias: descargar, Excel, restaurar y rechazar archivos ajenos", async ({ 
   await restaurar.click()
   descarga = page.waitForEvent("download")
   await page.getByRole("button", { name: "Restaurar copia" }).click()
-  expect((await descarga).suggestedFilename()).toMatch(/^sisca-copia-.*\.json$/)
+  expect((await descarga).suggestedFilename()).toMatch(/^copia-de-seguridad-.*\.json$/)
   await expect(page.getByText("Copia restaurada.")).toBeVisible()
   expect(await contenido()).toBe(antes)
 

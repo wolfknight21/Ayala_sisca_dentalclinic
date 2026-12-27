@@ -119,7 +119,7 @@ export function UsuariosCliente({ usuarios, roles, permisos }: {
                   onCheckedChange={(v) => poner({ bloqueado: v === true })} />
                 <Label htmlFor="bloqueado" className="cursor-pointer">Bloqueado</Label>
                 <Ayuda id="bloqueado-ayuda" etiqueta="Ayuda sobre el bloqueo">
-                  Esa persona ya no puede entrar a SISCA ni ver datos, pero su cuenta y su historial se conservan.
+                  Esa persona ya no puede entrar al sistema ni ver datos, pero su cuenta y su historial se conservan.
                   Sirve cuando alguien deja la clínica o sale de vacaciones y no quieres eliminar su usuario.
                   Para devolverle el acceso, desmarca la casilla y guarda. No puedes bloquear tu propia cuenta.
                 </Ayuda>

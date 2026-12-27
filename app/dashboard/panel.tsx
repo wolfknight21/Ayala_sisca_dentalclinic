@@ -54,7 +54,7 @@ export function PanelControl({ citas, hoy, estadisticas, sinPermiso }: {
 
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-secondary/20 to-background">
-      <PageHeader title={negocio.nombre_comercial} description="SISCA - Sistema de Control" />
+      <PageHeader title={negocio.nombre_comercial} description="Sistema de Control" />
 
       <main className="contenido py-8">
         {sinPermiso && (

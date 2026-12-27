@@ -21,7 +21,7 @@ const CLAVE = "sisca_ultima_copia"
 type Tarea = "json" | "excel" | "restaurar"
 
 const nombreArchivo = (creado: string) =>
-  `sisca-copia-${new Date(creado).toLocaleString("sv-SE", { timeZone: "America/Guatemala" }).replace(" ", "-").replaceAll(":", "")}`
+  `copia-de-seguridad-${new Date(creado).toLocaleString("sv-SE", { timeZone: "America/Guatemala" }).replace(" ", "-").replaceAll(":", "")}`
 
 export function CopiasCliente() {
   const [ultima, setUltima] = useState<string | null>(null)
@@ -57,7 +57,7 @@ export function CopiasCliente() {
       setElegida(esquemaRespaldo.parse(JSON.parse(await archivo.text())))
     } catch {
       setCampo((n) => n + 1)
-      toast.error("El archivo no es una copia de seguridad de SISCA.")
+      toast.error("El archivo no es una copia de seguridad de este sistema.")
     }
   }
 
