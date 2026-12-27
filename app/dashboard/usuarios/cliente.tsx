@@ -94,7 +94,7 @@ export function UsuariosCliente({ usuarios, roles, permisos }: {
           </Card>
         </div>
 
-        <form className="space-y-6" autoComplete="off" onSubmit={(e) => {
+        <form className="contents" autoComplete="off" onSubmit={(e) => {
           e.preventDefault()
           ejecutar(() => guardarUsuario({ id: actual?.id ?? null, ...form }), nuevo)
         }}>
@@ -127,7 +127,7 @@ export function UsuariosCliente({ usuarios, roles, permisos }: {
             </CardContent>
           </Card>
 
-          <Card className="entrar entrar-3 border-border/50">
+          <Card className="entrar entrar-3 border-border/50 min-w-0 lg:col-span-2">
             <CardHeader>
               <CardTitle className="text-lg">Roles Asignados por Usuario</CardTitle>
               <p className="text-sm text-muted-foreground mt-1">Marca el rol y revisa qué funciones permite. Con varios roles se suman.</p>
@@ -135,9 +135,9 @@ export function UsuariosCliente({ usuarios, roles, permisos }: {
             <CardContent>
               <MatrizFunciones roles={roles} permisos={permisos}
                 seleccion={{ elegidos: form.roles, onCambio: (nuevos) => poner({ roles: nuevos }) }} />
-              <div className="flex flex-wrap gap-3 mt-4">
-                <Button type="button" onClick={nuevo} variant="outline" className="flex-1"><UserPlus /> Nuevo Usuario</Button>
-                <Button disabled={pendiente} className="flex-1">{pendiente ? <Loader2 className="animate-spin" /> : <Save />} Guardar</Button>
+              <div className="flex flex-wrap justify-end gap-3 mt-4">
+                <Button type="button" onClick={nuevo} variant="outline" className="flex-1 sm:flex-none"><UserPlus /> Nuevo Usuario</Button>
+                <Button disabled={pendiente} className="flex-1 sm:flex-none sm:min-w-40">{pendiente ? <Loader2 className="animate-spin" /> : <Save />} Guardar</Button>
               </div>
             </CardContent>
           </Card>
