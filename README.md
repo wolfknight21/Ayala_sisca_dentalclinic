@@ -4,7 +4,28 @@ Sistema de gestión: citas, expedientes con odontograma, tratamientos, reportes 
 
 La app son archivos estáticos hechos con Next.js que se publican en GitHub Pages. El navegador consulta Supabase directamente y las reglas de la base de datos (RLS) deciden qué puede ver y cambiar cada persona.
 
-## Puesta en marcha
+**App publicada:** https://wolfknight21.github.io/Ayala_sisca_dentalclinic/
+
+## Estado
+
+- [x] Tablas, reglas de acceso y función `usuarios` creadas en Supabase
+- [x] Primer administrador creado
+- [x] App publicada en GitHub Pages
+- [x] Direcciones de la app configuradas en Supabase (*Site URL* y *Redirect URLs*)
+- [x] Registro público cerrado: solo entran las personas creadas en **Usuarios**
+
+## Pendientes
+
+- [ ] **Cambiar la contraseña inicial del administrador**, en el menú del usuario > *Cambiar contraseña*.
+- [ ] **Crear un segundo usuario Administrativo** como respaldo, por si el primero olvida su contraseña y no le llega el correo.
+- [ ] **Conectar un servicio de correo (SMTP)** para que "¿Olvidaste tu contraseña?" funcione con todo el equipo. El correo incluido en Supabase [solo envía a los miembros de la cuenta de Supabase](https://supabase.com/docs/guides/auth/auth-smtp), con un máximo de 2 correos por hora. Se puede usar una cuenta de Gmail de la clínica.
+
+El SMTP no hace falta para empezar: mientras tanto, un administrador puede cambiar la contraseña de cualquier persona en **Usuarios**.
+
+## Instalación desde cero
+
+Estos pasos ya están hechos en la app publicada. Solo sirven para instalar SISCA en otro proyecto de Supabase.
+
 
 1. **Base de datos.** En Supabase, abre *SQL Editor*, pega `supabase/migrations/20261227000000_esquema_inicial.sql` y ejecútalo una sola vez, en un proyecto vacío.
 2. **Función de usuarios.** En *Edge Functions*, crea una función llamada `usuarios` con el contenido de `supabase/functions/usuarios/index.ts` y desactiva *Verify JWT*: la función comprueba la sesión y los permisos por su cuenta. Sin ella no se pueden crear cuentas desde la app.
