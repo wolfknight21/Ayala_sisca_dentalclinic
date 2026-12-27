@@ -48,6 +48,35 @@ Para trabajar en tu equipo, copia `.env.example` a `.env.local`, complétalo y e
 | Odontólogos | Citas, pacientes, expedientes y tratamientos, incluido eliminar |
 | Asistente | Citas, sin eliminar |
 
+### Matriz de funciones por rol
+
+Estos son los permisos iniciales. Se cambian en la pantalla **Roles**, donde también se ve la matriz al día.
+
+| Función | Qué permite | Administrativo | Odontólogos | Asistente |
+|---|---|:---:|:---:|:---:|
+| Gestionar Usuarios | Crear, editar y eliminar usuarios | ✅ | — | — |
+| Gestionar Roles | Administrar roles del sistema | ✅ | — | — |
+| Gestionar Permisos | Configurar permisos | ✅ | — | — |
+| Ver Pacientes | Consultar información de pacientes | ✅ | ✅ | ✅ |
+| Editar Pacientes | Modificar datos de pacientes | ✅ | ✅ | — |
+| Agendar Citas | Crear y modificar citas | ✅ | ✅ | ✅ |
+| Ver Historias Clínicas | Acceso a historiales médicos | ✅ | ✅ | — |
+| Editar Historias Clínicas | Modificar historiales | ✅ | ✅ | — |
+| Gestionar Tratamientos | Administrar tratamientos | ✅ | ✅ | — |
+| Ver Reportes | Reportes de las áreas a las que el rol tiene acceso | ✅ | — | — |
+| Eliminar Registros | Eliminar citas, expedientes y tratamientos | ✅ | ✅ | — |
+| Ver Auditoría | Consultar el historial de cambios | ✅ | — | — |
+| Configurar Negocio | Nombre comercial, dirección, logotipo y contacto | ✅ | — | — |
+| Copias de Seguridad | Descargar y restaurar todos los datos clínicos | ✅ | — | — |
+
+### Qué significa "Bloqueado"
+
+En **Usuarios**, al marcar **Bloqueado** esa persona ya no puede entrar a SISCA ni ver datos, pero su cuenta y su historial se conservan. Sirve cuando alguien deja la clínica o sale de vacaciones y no quieres eliminar su usuario.
+
+Para devolverle el acceso, desmarca la casilla y guarda. No puedes bloquear tu propia cuenta. En la app, esta explicación aparece al pasar el mouse sobre el círculo de **?** junto a la casilla.
+
+### Otras reglas
+
 - Los permisos se comprueban en la base de datos, no solo en la pantalla.
 - Nadie puede otorgar permisos que no tiene, y siempre queda al menos un administrador activo.
 - Los doctores que aparecen en Citas son los usuarios activos con el rol Odontólogos.

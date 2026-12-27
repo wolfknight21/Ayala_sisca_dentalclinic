@@ -6,6 +6,7 @@ import { useSesion } from "@/components/dashboard/contexto"
 import { Campo } from "@/components/shared/campo"
 import { ConfirmarEliminacion } from "@/components/shared/confirmar"
 import { FiltroCodigoNombre } from "@/components/shared/filtro-codigo-nombre"
+import { Ayuda } from "@/components/shared/ayuda"
 import { MatrizFunciones } from "@/components/shared/matriz-funciones"
 import { Pagina } from "@/components/shared/pagina"
 import { Badge } from "@/components/ui/badge"
@@ -113,15 +114,15 @@ export function UsuariosCliente({ usuarios, roles, permisos }: {
                 required={!actual} placeholder={actual ? "Déjala vacía para no cambiarla" : "Mínimo 8 caracteres"}
                 valor={form.contrasena} onCambio={(v) => poner({ contrasena: v })} />
               <p className="text-xs text-muted-foreground">La persona inicia sesión con su email y contraseña.</p>
-              <div className="flex items-start gap-2">
-                <Checkbox id="bloqueado" className="mt-0.5" checked={form.bloqueado} disabled={actual?.id === sesion.id} aria-describedby="bloqueado-ayuda"
+              <div className="flex items-center gap-2">
+                <Checkbox id="bloqueado" checked={form.bloqueado} disabled={actual?.id === sesion.id} aria-describedby="bloqueado-ayuda"
                   onCheckedChange={(v) => poner({ bloqueado: v === true })} />
-                <div className="space-y-1">
-                  <Label htmlFor="bloqueado" className="cursor-pointer">Bloqueado</Label>
-                  <p id="bloqueado-ayuda" className="text-xs text-muted-foreground">
-                    No podrá entrar a SISCA, pero sus datos y su historial se conservan. Desmárcalo para devolverle el acceso.
-                  </p>
-                </div>
+                <Label htmlFor="bloqueado" className="cursor-pointer">Bloqueado</Label>
+                <Ayuda id="bloqueado-ayuda" etiqueta="Ayuda sobre el bloqueo">
+                  Esa persona ya no puede entrar a SISCA ni ver datos, pero su cuenta y su historial se conservan.
+                  Sirve cuando alguien deja la clínica o sale de vacaciones y no quieres eliminar su usuario.
+                  Para devolverle el acceso, desmarca la casilla y guarda. No puedes bloquear tu propia cuenta.
+                </Ayuda>
               </div>
             </CardContent>
           </Card>
