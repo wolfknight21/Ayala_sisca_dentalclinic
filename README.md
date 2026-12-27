@@ -9,15 +9,13 @@ La app son archivos estáticos hechos con Next.js que se publican en GitHub Page
 ## Estado
 
 - [x] Tablas, reglas de acceso y función `usuarios` creadas en Supabase
-- [x] Primer administrador creado
 - [x] App publicada en GitHub Pages
 - [x] Direcciones de la app configuradas en Supabase (*Site URL* y *Redirect URLs*)
 - [x] Registro público cerrado: solo entran las personas creadas en **Usuarios**
 
 ## Pendientes
 
-- [ ] **Cambiar la contraseña inicial del administrador**, en el menú del usuario > *Cambiar contraseña*.
-- [ ] **Crear un segundo usuario Administrativo** como respaldo, por si el primero olvida su contraseña y no le llega el correo.
+- [ ] **Tener siempre dos usuarios Administrativos**, para que uno pueda ayudar al otro si olvida su contraseña.
 - [ ] **Conectar un servicio de correo (SMTP)** para que "¿Olvidaste tu contraseña?" funcione con todo el equipo. El correo incluido en Supabase [solo envía a los miembros de la cuenta de Supabase](https://supabase.com/docs/guides/auth/auth-smtp), con un máximo de 2 correos por hora. Se puede usar una cuenta de Gmail de la clínica.
 
 El SMTP no hace falta para empezar: mientras tanto, un administrador puede cambiar la contraseña de cualquier persona en **Usuarios**.
