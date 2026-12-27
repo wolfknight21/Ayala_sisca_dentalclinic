@@ -22,7 +22,7 @@ El SMTP no hace falta para empezar: mientras tanto, un administrador puede cambi
 
 ## Funciones del sistema
 
-Cada apartado explica qué se puede hacer y, en **Por dentro**, cómo lo resuelve el sistema.
+Cada función tiene un gráfico con su recorrido, la lista de lo que se puede hacer y, en **Por dentro**, cómo lo resuelve el sistema.
 
 ### Cómo funciona en general
 
@@ -45,6 +45,16 @@ flowchart LR
 
 #### 1. Gestión de citas
 
+```mermaid
+flowchart LR
+  A[Llenar los datos de la cita] --> B{¿Tiene permiso de citas?}
+  B -->|No| X[No se guarda]
+  B -->|Sí| C{¿El doctor está libre a esa hora?}
+  C -->|No| Y[Avisa y pide otra hora]
+  C -->|Sí| D[(Guarda la cita con su número)]
+  D -->|cada cambio| E[Auditoría]
+```
+
 - Registrar citas con número automático (CIT001, CIT002...)
 - Fecha, hora de inicio y hora de fin
 - Paciente y teléfono
@@ -56,6 +66,15 @@ flowchart LR
 **Por dentro:** se guardan en la tabla `appointments`. El número lo asigna la base de datos y no se puede modificar. La base rechaza dos citas del mismo doctor que se crucen en horario, salvo las canceladas. Si no hay hora de fin, reserva 30 minutos. La lista de doctores sale de los usuarios activos con el rol Odontólogos. Usa el permiso `P006`, y para eliminar también `P013`.
 
 #### 2. Consulta de citas
+
+```mermaid
+flowchart LR
+  A[Abrir Citas] -->|carga las citas| B[(Base de datos)]
+  B --> C[Lista completa en el navegador]
+  C -->|paciente, tipo, doctor o período| D[Citas filtradas]
+  D --> E[Contador de encontradas]
+  D --> F[Exportar a Excel]
+```
 
 - Buscar por paciente
 - Filtrar por tipo de consulta y por doctor asignado
@@ -69,6 +88,14 @@ flowchart LR
 
 #### 3. Panel de control
 
+```mermaid
+flowchart LR
+  A[Abrir el panel] -->|pide los datos| B[(Base de datos)]
+  B --> C{¿Qué permite su rol?}
+  C -->|citas| D[Cantidades y resumen de citas]
+  C -->|módulos| E[Accesos directos]
+```
+
 - Cantidad de citas de hoy, de la semana y del mes
 - Citas pendientes, completadas y canceladas
 - Resumen de citas por día, semana y mes
@@ -78,6 +105,17 @@ flowchart LR
 **Por dentro:** los números se calculan con las citas guardadas cada vez que se abre el panel. Cada persona ve solo los accesos que permite su rol.
 
 #### 4. Expedientes clínicos
+
+```mermaid
+flowchart LR
+  A[Nueva ficha] --> B{¿Tiene número de cita?}
+  B -->|Sí| C[Completa los datos vacíos]
+  B -->|No| D[Se escriben a mano]
+  C --> E[Guardar]
+  D --> E
+  E -->|todo o nada| F[(Paciente, ficha y odontograma)]
+  F --> G[Imprimir o descargar PDF]
+```
 
 - Crear una ficha clínica con número automático (EXP001, EXP002...)
 - Número de cita
@@ -92,6 +130,15 @@ flowchart LR
 
 #### 5. Historia médica y odontológica
 
+```mermaid
+flowchart LR
+  A[Historia médica] --> D[Ficha del paciente]
+  B[Historia odontológica y dolor] --> D
+  C[Una evaluación de la oclusión] --> D
+  D -->|Guardar| E[(Base de datos)]
+  E --> F[Ficha en PDF]
+```
+
 - Historia médica anterior: diabetes, alergias, hepatitis, embarazo, enfermedades cardiovasculares y otras
 - Historia odontológica anterior: hemorragia, infecciones, alergias y reacción a la anestesia
 - Dolor dentario
@@ -100,6 +147,16 @@ flowchart LR
 **Por dentro:** es parte de la misma ficha (`clinical_records`). Solo se puede elegir una evaluación de la oclusión.
 
 #### 6. Odontograma
+
+```mermaid
+flowchart LR
+  A[Clic en una pieza] --> B{¿Qué estado tiene?}
+  B -->|normal| C[Queda sin marca]
+  B -->|caries, extracción, tratamiento, corona o puente| D[Muestra color y letra]
+  C --> E[Guardar la ficha]
+  D --> E
+  E -->|solo piezas marcadas| F[(Base de datos)]
+```
 
 - Muestra las 32 piezas dentales del paciente
 - Marcar el estado de cada pieza: normal, caries, extracción, tratamiento, corona o puente
@@ -111,6 +168,16 @@ flowchart LR
 **Por dentro:** la tabla `tooth_conditions` guarda solo las piezas marcadas; las que no aparecen están normales. Los cambios quedan guardados al presionar **Guardar** en la ficha.
 
 #### 7. Tratamientos
+
+```mermaid
+flowchart LR
+  A[Elegir el expediente y llenar los datos] --> C{¿El valor es mayor que cero?}
+  C -->|No| X[Avisa y no guarda]
+  C -->|Sí| D{¿Tiene permiso de tratamientos?}
+  D -->|No| Y[No se guarda]
+  D -->|Sí| E[(Guarda con su número)]
+  E -->|cada cambio| F[Auditoría]
+```
 
 - Registrar tratamientos con número automático (TRT001, TRT002...)
 - Seleccionar el expediente y cargar los datos del paciente
@@ -124,6 +191,14 @@ flowchart LR
 
 #### 8. Plan de tratamientos
 
+```mermaid
+flowchart LR
+  A[(Tratamientos guardados)] --> B[Lista completa]
+  B -->|paciente, teléfono, médico o motivo| C[Tratamientos filtrados]
+  C --> D[Valor total y cantidad]
+  C --> E[Exportar a Excel]
+```
+
 - Consultar los tratamientos registrados
 - Buscar por paciente, teléfono, médico o motivo de la consulta
 - Calcular el valor total y la cantidad de tratamientos
@@ -132,6 +207,16 @@ flowchart LR
 **Por dentro:** el total corresponde a los tratamientos filtrados y se suma en centavos para evitar errores de redondeo. El plan de cada paciente también aparece en su ficha y en el PDF.
 
 #### 9. Reportes
+
+```mermaid
+flowchart LR
+  A[Elegir el período] --> B{¿Qué permite su rol?}
+  B -->|citas| C[Citas por estado, tipo y doctor]
+  B -->|tratamientos| D[Valor por médico]
+  C --> E[Reporte]
+  D --> E
+  E --> F[Imprimir o descargar PDF]
+```
 
 - Elegir un período: hoy, esta semana, este mes, este año o fechas propias
 - Citas por estado, por tipo de consulta y por doctor
@@ -142,6 +227,15 @@ flowchart LR
 
 #### 10. Historial y auditoría
 
+```mermaid
+flowchart LR
+  A[Alguien crea, edita o elimina] --> B[(Base de datos)]
+  B -->|lo anota sola| C[(Historial)]
+  C --> D{¿Tiene permiso de auditoría?}
+  D -->|Sí| E[Ve quién, cuándo y qué cambió]
+  D -->|No| F[No ve el historial]
+```
+
 - Registro de lo que cada usuario creó, editó o eliminó
 - Datos anteriores y datos nuevos de cada cambio
 - Cambios de contraseña hechos desde Usuarios, y copias descargadas o restauradas
@@ -150,6 +244,16 @@ flowchart LR
 **Por dentro:** la base de datos anota los cambios sola en `audit_log`, sin depender de la pantalla. Desde la aplicación nadie puede editar ni borrar ese historial. Nunca guarda las contraseñas. Usa `P014`.
 
 #### 11. Configuración del negocio
+
+```mermaid
+flowchart LR
+  A[Nombre, logotipo y contacto] -->|Guardar| B{¿Tiene permiso de configurar?}
+  B -->|No| X[No se guarda]
+  B -->|Sí| C[(Datos de la clínica)]
+  C --> D[Inicio de sesión]
+  C --> E[Menú y pestaña]
+  C --> F[Fichas y reportes en PDF]
+```
 
 - Nombre comercial, dirección y teléfono
 - Logotipo
@@ -160,6 +264,15 @@ flowchart LR
 ### Fase 2: Funciones administrativas
 
 #### 12. Usuarios
+
+```mermaid
+flowchart LR
+  A[Crear, editar o eliminar un usuario] --> B[Función segura en Supabase]
+  B --> C{¿Tiene permiso y no supera sus propios permisos?}
+  C -->|No| X[Rechaza el cambio]
+  C -->|Sí| D[(Cuenta y roles)]
+  D -->|cada cambio| E[Auditoría]
+```
 
 - Código automático (USR001, USR002...), nombre y apellido
 - Teléfono, email y dirección
@@ -173,6 +286,14 @@ flowchart LR
 
 #### 13. Roles
 
+```mermaid
+flowchart LR
+  P[Permisos] -->|se agrupan en| R[Rol]
+  R -->|se asigna a| U[Usuario]
+  U --> S[Suma de los permisos de sus roles]
+  S --> M[Módulos y botones que puede usar]
+```
+
 - Administrativo: acceso total al sistema
 - Odontólogos: área clínica y pacientes
 - Asistente: soporte y citas
@@ -185,6 +306,15 @@ flowchart LR
 
 #### 14. Permisos
 
+```mermaid
+flowchart LR
+  A[Alguien usa una función] --> B{¿Tiene el rol Administrativo?}
+  B -->|Sí| P[Permitido]
+  B -->|No| C{¿Su rol tiene el permiso y está activo?}
+  C -->|Sí| P
+  C -->|No| N[No permitido]
+```
+
 - Código, nombre y descripción del permiso
 - Estado del permiso: activo o inactivo
 - 14 permisos del sistema, detallados en la [matriz de funciones](#matriz-de-funciones-por-rol)
@@ -194,6 +324,16 @@ flowchart LR
 ### Fase 3: Seguridad y protección de la información
 
 #### 15. Inicio de sesión
+
+```mermaid
+flowchart LR
+  A[Correo y contraseña] --> B{¿Son correctos?}
+  B -->|No| X[Avisa el error]
+  X -->|olvidó la contraseña| Y[Enlace por correo]
+  B -->|Sí| C{¿Marcó Recordarme?}
+  C -->|Sí| D[Conserva la sesión en el equipo]
+  C -->|No| E[Termina al cerrar la pestaña]
+```
 
 - Ingreso con correo electrónico y contraseña
 - Mostrar u ocultar la contraseña
@@ -206,6 +346,17 @@ flowchart LR
 
 #### 16. Protección de acceso
 
+```mermaid
+flowchart LR
+  A[Abrir un módulo] --> B{¿Inició sesión?}
+  B -->|No| X[Regresa al inicio de sesión]
+  B -->|Sí| C{¿Está bloqueado?}
+  C -->|Sí| Y[Sin acceso]
+  C -->|No| D{¿Su rol lo permite?}
+  D -->|No| Z[Regresa al panel y avisa]
+  D -->|Sí| E[Muestra el módulo]
+```
+
 - Evita que una persona entre a los módulos sin iniciar sesión
 - Evita que los usuarios ingresen a módulos que no pertenecen a su rol
 - Regresa al inicio de sesión a quien no ha ingresado
@@ -215,6 +366,18 @@ flowchart LR
 
 #### 17. Control de acciones sensibles
 
+```mermaid
+flowchart LR
+  A[Presionar Eliminar] --> B{¿Confirma?}
+  B -->|No| X[No cambia nada]
+  B -->|Sí| C{¿Tiene permiso?}
+  C -->|No| X
+  C -->|Sí| D{¿Dejaría al sistema sin administrador?}
+  D -->|Sí| X
+  D -->|No| E[(Elimina el registro)]
+  E --> F[Auditoría]
+```
+
 - Pide confirmación antes de eliminar un registro o restaurar una copia
 - Eliminar citas, expedientes y tratamientos necesita un permiso aparte
 - Siempre queda al menos un administrador activo
@@ -223,12 +386,32 @@ flowchart LR
 
 #### 18. Cierre de sesión
 
+```mermaid
+flowchart LR
+  A[Sesión abierta] -->|29 minutos sin uso| B[Aviso de cierre]
+  B --> C{¿Hubo actividad?}
+  C -->|Sí| A
+  C -->|No, pasó 1 minuto| D[Cierra la sesión]
+  A -->|Cerrar Sesión| D
+  D --> E[Limpia los datos en pantalla]
+```
+
 - Salir desde el menú del usuario
 - Cierre automático tras 30 minutos sin uso, con aviso un minuto antes
 
 **Por dentro:** la actividad se comparte entre las pestañas abiertas, así que trabajar en una mantiene activas las demás. Al salir, la página se carga de nuevo para que no queden datos de pacientes en memoria.
 
 #### 19. Copias de seguridad y restauración
+
+```mermaid
+flowchart LR
+  A[(Datos actuales)] -->|descargar| B[Copia completa .json]
+  A -->|descargar| C[Excel para consultar]
+  B -->|restaurar| D{¿Confirma?}
+  D -->|No| X[No cambia nada]
+  D -->|Sí| E[Descarga una copia de lo actual]
+  E --> F[(Reemplaza los datos)]
+```
 
 - Descargar una copia completa (.json)
 - Descargar los datos clínicos en Excel, para consultarlos
@@ -238,6 +421,12 @@ flowchart LR
 
 #### 20. Cifrado
 
+```mermaid
+flowchart LR
+  A[Navegador] <-->|viaja cifrado por HTTPS| B[Supabase]
+  B <-->|se guarda cifrada con AES-256| C[(Base de datos)]
+```
+
 - Protege la información guardada y la que viaja por internet
 
 **Por dentro:** Supabase guarda la base de datos cifrada (AES-256) y todas las conexiones usan HTTPS.
@@ -246,10 +435,28 @@ flowchart LR
 
 #### 21. Menú principal
 
+```mermaid
+flowchart LR
+  A[Iniciar sesión] --> B[Lee sus roles y permisos]
+  B --> C[Arma el menú]
+  C --> D[Solo los módulos permitidos]
+  E[(Datos de la clínica)] -->|nombre y logotipo| C
+```
+
 - Acceso a los módulos que permite el rol
 - Muestra el logotipo, el nombre comercial y los datos del usuario que ingresó
 
 #### 22. Uso en computadora, tablet y celular
+
+```mermaid
+flowchart LR
+  A[Abrir el sistema] --> B{¿Qué tamaño tiene la pantalla?}
+  B -->|grande| C[Menú completo arriba]
+  B -->|pequeña| D[Menú desplegable]
+  A --> E{¿Desde dónde imprime?}
+  E -->|computadora| F[Abre la ventana de impresión]
+  E -->|teléfono o tablet| G[Descarga el PDF]
+```
 
 - La pantalla usa todo el ancho disponible y se acomoda a cada tamaño
 - Menú desplegable en pantallas pequeñas
@@ -258,11 +465,27 @@ flowchart LR
 
 #### 23. Base de datos en línea
 
+```mermaid
+flowchart LR
+  A[Guardar un cambio] --> B{¿Hay internet?}
+  B -->|Sí| C[(Supabase)]
+  C --> D[Disponible en cualquier equipo]
+  B -->|No| E[Avisa y no guarda el cambio]
+```
+
 - Guarda toda la información en Supabase, disponible desde cualquier equipo con internet
 
 **Por dentro:** no funciona sin conexión. Si falla internet, la aplicación avisa y no guarda el cambio.
 
 #### 24. Actualizaciones del sistema
+
+```mermaid
+flowchart LR
+  A[Mejora en el código] -->|se sube a main| B[GitHub Actions]
+  B -->|publica| C[GitHub Pages]
+  C --> D[Aplicación actualizada]
+  D -->|usa los mismos datos| E[(Supabase)]
+```
 
 - Instala mejoras y correcciones sin perder la información
 
