@@ -61,8 +61,9 @@ export function ReportesCliente({ rango, hoy, citas, tratamientos }: {
   const generar = async (accion: "descargar" | "imprimir") => {
     try {
       const doc = await reportePdf(negocio, `Del ${formatoFecha(rango.desde)} al ${formatoFecha(rango.hasta)}`, resumenes, citas, tratamientos)
-      if (accion === "imprimir") imprimirPdf(doc)
-      else doc.save(`reporte-${rango.desde}-a-${rango.hasta}.pdf`)
+      const archivo = `reporte-${rango.desde}-a-${rango.hasta}.pdf`
+      if (accion === "descargar") doc.save(archivo)
+      else if (!imprimirPdf(doc, archivo)) toast.info("Descargamos el reporte en PDF. Ábrelo y elige Imprimir.")
     } catch (e) {
       console.error(e)
       toast.error("No se pudo generar el PDF. Inténtalo de nuevo.")

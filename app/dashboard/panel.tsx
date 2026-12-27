@@ -56,7 +56,7 @@ export function PanelControl({ citas, hoy, estadisticas, sinPermiso }: {
     <div className="min-h-screen bg-gradient-to-br from-background via-secondary/20 to-background">
       <PageHeader title={negocio.nombre_comercial} description="SISCA - Sistema de Control" />
 
-      <main className="container mx-auto px-4 py-8">
+      <main className="contenido py-8">
         {sinPermiso && (
           <p role="alert" className="mb-6 p-3 rounded-md bg-amber-500/10 border border-amber-500/20 text-sm">
             Tu rol no tiene acceso a ese módulo. Si lo necesitas, pídelo al administrador.

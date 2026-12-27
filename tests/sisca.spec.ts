@@ -200,6 +200,14 @@ test("odontóloga: expediente, odontograma y tratamientos", async ({ page }) => 
   await page.getByRole("checkbox", { name: "Maloclusión Clase 2" }).click()
   await page.getByRole("button", { name: "Guardar" }).click()
   await expect(page.getByText("Expediente EXP001 guardado.")).toBeVisible()
+  // La ficha sigue abierta para imprimirla, y no se imprime con cambios sin guardar.
+  await expect(page.getByLabel("No Ficha:")).toHaveValue("EXP001")
+  await page.getByLabel("Edad:").fill("36")
+  await page.getByRole("button", { name: "Imprimir ficha" }).click()
+  await expect(page.getByText("Hay cambios sin guardar.")).toBeVisible()
+  await page.getByLabel("Edad:").fill("35")
+  await page.getByRole("button", { name: "Imprimir ficha" }).click()
+  await expect(page.locator("iframe#impresion")).toBeAttached()
 
   await page.reload()
   await page.getByRole("button", { name: "Editar EXP001" }).click()
@@ -246,6 +254,9 @@ test("ficha del paciente y reportes en PDF", async ({ page }) => {
   await guardado("PDF de EXP001", /^ficha-EXP001\.pdf$/, "test-results/ficha.pdf")
   await page.getByRole("button", { name: "Imprimir EXP001" }).click()
   await expect(page.locator("iframe#impresion")).toBeAttached()
+  await page.getByRole("button", { name: "Editar EXP001" }).click()
+  await expect(page.getByRole("row", { name: "Total 470.30" })).toBeVisible()
+  await guardado("Descargar PDF", /^ficha-EXP001\.pdf$/, "test-results/ficha-abierta.pdf")
 
   await page.goto("./dashboard/reportes?desde=2026-01-01&hasta=2027-12-31")
   await expect(page.getByRole("row", { name: /^Completada 1$/ })).toBeVisible()
@@ -453,7 +464,7 @@ test("cierra la sesión por inactividad", async ({ page }) => {
   await expect(page.getByText("Cerramos tu sesión por inactividad.")).toBeVisible()
 })
 
-test("menú en celular", async ({ page }) => {
+test("menú en celular y pantallas sin desborde", async ({ page }) => {
   await page.setViewportSize({ width: 390, height: 844 })
   await entrar(page, ADMIN)
   await page.getByRole("button", { name: "Abrir menú" }).click()
@@ -461,6 +472,9 @@ test("menú en celular", async ({ page }) => {
   await expect(page.getByRole("heading", { name: "Gestión de Tratamientos" })).toBeVisible()
   for (const r of ["", "/citas", "/expedientes", "/tratamientos", "/usuarios", "/roles", "/permisos", "/auditoria", "/reportes", "/copias"]) {
     await page.goto(`./dashboard${r}`)
-    expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), r || "panel").toBe(true)
+    for (const width of [390, 820, 1366, 2560]) {
+      await page.setViewportSize({ width, height: 844 })
+      expect(await page.evaluate(() => document.documentElement.scrollWidth <= innerWidth), `${r || "panel"} a ${width}`).toBe(true)
+    }
   }
 })

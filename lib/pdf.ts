@@ -91,7 +91,7 @@ function seccion({ doc, espacio }: Hoja, titulo: string, siguiente = 14) {
 }
 
 /** Color de la pieza y letra, para distinguirla también en blanco y negro. */
-const PIEZA: Record<CondicionPieza, { color: [number, number, number]; letra: string; nombre: string }> = {
+export const PIEZA: Record<CondicionPieza, { color: [number, number, number]; letra: string; nombre: string }> = {
   normal: { color: [255, 255, 255], letra: "", nombre: "Normal" },
   caries: { color: [239, 68, 68], letra: "C", nombre: "Caries" },
   extraccion: { color: [156, 163, 175], letra: "X", nombre: "Extracción" },
@@ -212,8 +212,17 @@ export async function reportePdf(negocio: Negocio, periodo: string, resumenes: R
   return terminar(hoja.doc)
 }
 
-/** Abre el diálogo de impresión del navegador con el PDF. */
-export function imprimirPdf(doc: jsPDF) {
+/**
+ * Abre el diálogo de impresión del navegador con el PDF. Los teléfonos y tablets no
+ * pueden imprimir un PDF desde la página: ahí se descarga y devuelve false.
+ */
+export function imprimirPdf(doc: jsPDF, archivo: string): boolean {
+  const { userAgent, maxTouchPoints } = navigator
+  // El iPad se presenta como Mac, pero es táctil.
+  if (/Android|iPhone|iPad/i.test(userAgent) || (/Macintosh/.test(userAgent) && maxTouchPoints > 1)) {
+    doc.save(archivo)
+    return false
+  }
   document.getElementById("impresion")?.remove()
   const marco = document.createElement("iframe")
   marco.id = "impresion"
@@ -227,4 +236,5 @@ export function imprimirPdf(doc: jsPDF) {
   }
   marco.src = url
   document.body.append(marco)
+  return true
 }

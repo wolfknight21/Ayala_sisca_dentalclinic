@@ -5,7 +5,7 @@ export function Pagina({ titulo, descripcion, children }: { titulo: string; desc
   return (
     <div className="min-h-screen bg-gradient-to-br from-background via-secondary/20 to-background">
       <PageHeader title={titulo} description={descripcion} />
-      <main className="container mx-auto px-4 py-8">
+      <main className="contenido py-8">
         <BackButton />
         {children}
       </main>

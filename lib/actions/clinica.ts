@@ -73,7 +73,7 @@ export async function guardarExpediente(entrada: z.input<typeof esquemaExpedient
   const { data, error } = await supabase.rpc("guardar_expediente", { datos: v.datos })
   if (error) return fallo(explicar(error))
   refrescar()
-  return { ok: true, mensaje: `Expediente ${data} guardado.` }
+  return { ok: true, mensaje: `Expediente ${data} guardado.`, codigo: data }
 }
 
 export async function eliminarExpediente(id: string): Promise<Resultado> {

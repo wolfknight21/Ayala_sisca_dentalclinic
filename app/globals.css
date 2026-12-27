@@ -143,3 +143,8 @@
     animation-delay: 0.2s;
   }
 }
+
+/* Ancho común del menú, el encabezado y las pantallas: usa toda la ventana, también en monitores grandes. */
+@utility contenido {
+  @apply mx-auto w-full max-w-[140rem] px-4 sm:px-6 2xl:px-10;
+}

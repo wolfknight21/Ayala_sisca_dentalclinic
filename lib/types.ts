@@ -174,4 +174,4 @@ export interface EventoAuditoria {
   datos_nuevos: Record<string, unknown> | null
 }
 
-export type Resultado = { ok: true; mensaje?: string } | { ok: false; error: string }
+export type Resultado = { ok: true; mensaje?: string; codigo?: string } | { ok: false; error: string }
