@@ -1,7 +1,8 @@
 "use client"
 
 import { useId, useRef, useState } from "react"
-import { Download, Edit, Eye, FileText, Loader2, Plus, Save, Search, Trash2, User } from "lucide-react"
+import { Download, Edit, Eye, FileText, FileDown, Loader2, Plus, Printer, Save, Search, Trash2, User } from "lucide-react"
+import { toast } from "sonner"
 import { useSesion } from "@/components/dashboard/contexto"
 import { ConfirmarEliminacion } from "@/components/shared/confirmar"
 import { Pagina } from "@/components/shared/pagina"
@@ -16,9 +17,10 @@ import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@
 import { Textarea } from "@/components/ui/textarea"
 import { eliminarExpediente, guardarExpediente } from "@/lib/actions/clinica"
 import { fechaClinica, formatoFecha } from "@/lib/fechas"
+import { fichaPdf, imprimirPdf } from "@/lib/pdf"
 import {
   HISTORIA_MEDICA, HISTORIA_ODONTOLOGICA, OCLUSIONES,
-  type Cita, type CondicionPieza, type Doctor, type Expediente, type PiezaMarcada,
+  type Cita, type CondicionPieza, type Doctor, type Expediente, type PiezaMarcada, type Tratamiento,
 } from "@/lib/types"
 import { useAccion } from "@/lib/usar-accion"
 import { contiene, descargarCsv } from "@/lib/utils"
@@ -63,10 +65,10 @@ function Casillas({ items, valores, disabled, onCambio, prefijo }: {
   )
 }
 
-export function ExpedientesCliente({ expedientes, citas, doctores }: {
-  expedientes: Expediente[]; citas: Cita[]; doctores: Doctor[]
+export function ExpedientesCliente({ expedientes, citas, doctores, tratamientos }: {
+  expedientes: Expediente[]; citas: Cita[]; doctores: Doctor[]; tratamientos: Tratamiento[] | null
 }) {
-  const { puede } = useSesion()
+  const { puede, negocio } = useSesion()
   const { pendiente, ejecutar } = useAccion()
   const puedeEditar = puede("P008") && puede("P005")
   const arriba = useRef<HTMLDivElement>(null)
@@ -120,6 +122,19 @@ export function ExpedientesCliente({ expedientes, citas, doctores }: {
     ...form, id: actual?.id ?? null, edad: form.edad === "" ? null : Number(form.edad),
     odontograma: piezas as { id: number; condition: Exclude<CondicionPieza, "normal"> }[],
   }), () => limpiar(false))
+
+  // Siempre usa la ficha guardada, no los cambios sin guardar del formulario.
+  const generarPdf = async (e: Expediente, accion: "descargar" | "imprimir") => {
+    try {
+      const doc = await fichaPdf(negocio, e, tratamientos?.filter((t) => t.record_id === e.id)
+        .sort((a, b) => a.fecha_tratamiento.localeCompare(b.fecha_tratamiento) || a.no_tratamiento.localeCompare(b.no_tratamiento, "es", { numeric: true })) ?? null)
+      if (accion === "imprimir") imprimirPdf(doc)
+      else doc.save(`ficha-${e.no_ficha}.pdf`)
+    } catch (error) {
+      console.error(error)
+      toast.error("No se pudo generar el PDF. Inténtalo de nuevo.")
+    }
+  }
 
   const visibles = expedientes.filter((e) => contiene(e.paciente.nombre, busqueda) || contiene(e.no_ficha, busqueda))
 
@@ -304,6 +319,8 @@ export function ExpedientesCliente({ expedientes, citas, doctores }: {
                         <Button variant="ghost" size="icon" onClick={() => abrir(e)} aria-label={`${puedeEditar ? "Editar" : "Ver"} ${e.no_ficha}`}>
                           {puedeEditar ? <Edit /> : <Eye />}
                         </Button>
+                        <Button variant="ghost" size="icon" title="Imprimir ficha" onClick={() => generarPdf(e, "imprimir")} aria-label={`Imprimir ${e.no_ficha}`}><Printer /></Button>
+                        <Button variant="ghost" size="icon" title="Descargar PDF" onClick={() => generarPdf(e, "descargar")} aria-label={`PDF de ${e.no_ficha}`}><FileDown /></Button>
                         {puedeEditar && puede("P013") && (
                           <Button variant="ghost" size="icon" onClick={() => setBorrar(e)} aria-label={`Eliminar ${e.no_ficha}`}>
                             <Trash2 className="text-destructive" />

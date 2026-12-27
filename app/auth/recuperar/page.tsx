@@ -15,7 +15,7 @@ export default function RecuperarPage() {
   const [cargando, iniciar] = useTransition()
 
   return (
-    <TarjetaAcceso titulo="Recuperar contraseña" descripcion="Te enviaremos un enlace. Ábrelo en este mismo navegador.">
+    <TarjetaAcceso titulo="Recuperar contraseña" descripcion="Te enviaremos un enlace a tu correo.">
       {r?.ok ? (
         <p role="status" className="p-3 rounded-md bg-secondary text-sm">{r.mensaje}</p>
       ) : (

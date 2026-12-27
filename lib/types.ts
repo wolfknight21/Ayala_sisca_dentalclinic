@@ -21,7 +21,6 @@ export interface Negocio {
   direccion: string | null
   telefono: string | null
   correo_soporte: string | null
-  moneda: string
   logo: string | null
 }
 
@@ -123,6 +122,10 @@ export interface Tratamiento {
   pieza: number | null
   tratamiento: string
   valor: number
+}
+
+export interface TratamientoReporte extends Omit<Tratamiento, "record_id"> {
+  expediente: { no_ficha: string; nombre_medico: string | null; paciente: { nombre: string } }
 }
 
 export interface Permiso {

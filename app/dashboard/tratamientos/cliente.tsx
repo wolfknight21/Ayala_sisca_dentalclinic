@@ -28,7 +28,7 @@ const FILTROS = { paciente: "", telefono: "", medico: "", motivo: "" }
 export function TratamientosCliente({ tratamientos, expedientes, hoy }: {
   tratamientos: Tratamiento[]; expedientes: ExpedienteResumen[]; hoy: string
 }) {
-  const { puede, negocio } = useSesion()
+  const { puede } = useSesion()
   const { pendiente, ejecutar } = useAccion()
   const vacio = { expediente: "", fecha: hoy, pieza: GENERAL, tratamiento: "", valor: "" }
   const [form, setForm] = useState(vacio)
@@ -98,7 +98,7 @@ export function TratamientosCliente({ tratamientos, expedientes, hoy }: {
                   <Textarea id="tratamiento" rows={4} required value={form.tratamiento} onChange={(e) => poner({ tratamiento: e.target.value })}
                     placeholder="Describa el tratamiento a realizar..." />
                 </div>
-                <Campo etiqueta={`Valor (${negocio.moneda}):`} type="number" min="0.01" step="0.01" required placeholder="0.00"
+                <Campo etiqueta="Valor:" type="number" min="0.01" step="0.01" required placeholder="0.00"
                   valor={form.valor} onCambio={(v) => poner({ valor: v })} />
               </div>
 
@@ -150,7 +150,7 @@ export function TratamientosCliente({ tratamientos, expedientes, hoy }: {
           <div className="flex flex-wrap items-center justify-between gap-4">
             <CardTitle className="text-xl">PLAN DE TRATAMIENTOS</CardTitle>
             <div className="flex items-center gap-4">
-              <Badge variant="outline" className="text-base px-4 py-2">Total: {dinero(total, negocio.moneda)}</Badge>
+              <Badge variant="outline" className="text-base px-4 py-2">Total: {dinero(total)}</Badge>
               <Badge variant="secondary" className="px-4 py-2">{visibles.length} tratamientos</Badge>
             </div>
           </div>
@@ -187,7 +187,7 @@ export function TratamientosCliente({ tratamientos, expedientes, hoy }: {
                       <TableCell>{formatoFecha(t.fecha_tratamiento)}</TableCell>
                       <TableCell className="text-center"><Badge variant="outline">{t.pieza ?? "-"}</Badge></TableCell>
                       <TableCell className="max-w-md truncate" title={t.tratamiento}>{t.tratamiento}</TableCell>
-                      <TableCell className="text-right font-semibold">{dinero(t.valor, negocio.moneda)}</TableCell>
+                      <TableCell className="text-right font-semibold">{dinero(t.valor)}</TableCell>
                       <TableCell className="text-center whitespace-nowrap">
                         <Button variant="ghost" size="icon" onClick={() => editar(t)} aria-label={`Editar ${t.no_tratamiento}`}><Edit /></Button>
                         {puede("P013") && (

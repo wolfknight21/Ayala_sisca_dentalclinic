@@ -1,9 +1,13 @@
-import { RolesCliente } from "./cliente"
-import { obtenerPermisos, obtenerRolesConPermisos } from "@/lib/datos"
-import { exigirPermiso } from "@/lib/sesion"
+"use client"
 
-export default async function RolesPage() {
-  await exigirPermiso("P002")
-  const [roles, permisos] = await Promise.all([obtenerRolesConPermisos(), obtenerPermisos()])
-  return <RolesCliente roles={roles} permisos={permisos} />
+import { Modulo } from "@/components/dashboard/modulo"
+import { obtenerPermisos, obtenerRolesConPermisos } from "@/lib/datos"
+import { RolesCliente } from "./cliente"
+
+export default function Page() {
+  return (
+    <Modulo permiso="P002" cargar={() => Promise.all([obtenerRolesConPermisos(), obtenerPermisos()])}>
+      {([roles, permisos]) => <RolesCliente roles={roles} permisos={permisos} />}
+    </Modulo>
+  )
 }

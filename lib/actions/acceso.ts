@@ -1,20 +1,20 @@
-"use server"
-
-import { cookies, headers } from "next/headers"
-import { redirect } from "next/navigation"
-import { COOKIE_RECORDAR, opcionesBase } from "@/lib/supabase/cookies"
-import { createClient } from "@/lib/supabase/server"
+import { olvidarSesion, recordarSesion, RUTA_BASE, supabase } from "@/lib/supabase"
 import type { Resultado, Sesion } from "@/lib/types"
 
 const BLOQUEADO = "Tu usuario está bloqueado. Comunícate con el administrador."
 const DEMASIADOS = "Demasiados intentos. Espera unos minutos y vuelve a probar."
 
+/** Por qué se cerró la sesión, para explicarlo en la pantalla de inicio. */
+export const MOTIVO = "sisca_motivo"
+
+export async function obtenerSesion(): Promise<Sesion | null> {
+  const { data, error } = await supabase.rpc("mi_sesion")
+  if (error) throw new Error(error.message)
+  return data as Sesion | null
+}
+
 export async function iniciarSesion(email: string, contrasena: string, recordar: boolean): Promise<Resultado> {
-  const almacen = await cookies()
-  almacen.set(COOKIE_RECORDAR, recordar ? "1" : "0", {
-    ...opcionesBase, ...(recordar ? { maxAge: 60 * 60 * 24 * 365 } : {}),
-  })
-  const supabase = await createClient(recordar)
+  recordarSesion(recordar)
   const { error } = await supabase.auth.signInWithPassword({ email: email.trim(), password: contrasena })
   if (error) {
     if (error.code === "user_banned") return { ok: false, error: BLOQUEADO }
@@ -29,22 +29,28 @@ export async function iniciarSesion(email: string, contrasena: string, recordar:
     await supabase.auth.signOut({ scope: "local" })
     return { ok: false, error: BLOQUEADO }
   }
+  sessionStorage.removeItem(MOTIVO)
   return { ok: true }
 }
 
+/** Carga la página de nuevo, para que no queden datos de pacientes en memoria. */
+export const irAlInicio = () => window.location.replace(`${RUTA_BASE}/`)
+
 export async function cerrarSesion(motivo?: "inactividad") {
-  const supabase = await createClient()
-  await supabase.auth.signOut({ scope: "local" })
-  redirect(motivo ? `/?motivo=${motivo}` : "/")
+  if (motivo) sessionStorage.setItem(MOTIVO, motivo)
+  else sessionStorage.removeItem(MOTIVO)
+  try {
+    await supabase.auth.signOut({ scope: "local" })
+  } finally {
+    // También sin internet: la sesión se borra de este equipo.
+    olvidarSesion()
+    irAlInicio()
+  }
 }
 
 export async function pedirRecuperacion(email: string): Promise<Resultado> {
-  const h = await headers()
-  const host = h.get("x-forwarded-host") ?? h.get("host")
-  const protocolo = h.get("x-forwarded-proto") ?? "http"
-  const supabase = await createClient()
   const { error } = await supabase.auth.resetPasswordForEmail(email.trim(), {
-    redirectTo: `${protocolo}://${host}/auth/callback?next=/auth/nueva-contrasena`,
+    redirectTo: `${window.location.origin}${RUTA_BASE}/auth/nueva-contrasena/`,
   })
   if (error?.status === 429) return { ok: false, error: DEMASIADOS }
   if (error) {
@@ -57,7 +63,6 @@ export async function pedirRecuperacion(email: string): Promise<Resultado> {
 
 export async function cambiarContrasena(contrasena: string): Promise<Resultado> {
   if (contrasena.length < 8) return { ok: false, error: "La contraseña debe tener al menos 8 caracteres." }
-  const supabase = await createClient()
   const { error } = await supabase.auth.updateUser({ password: contrasena })
   if (!error) return { ok: true }
   if (error.code === "same_password") return { ok: false, error: "Usa una contraseña distinta de la actual." }

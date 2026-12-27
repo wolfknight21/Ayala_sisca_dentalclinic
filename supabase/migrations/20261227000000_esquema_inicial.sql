@@ -165,7 +165,6 @@ create table public.business_settings (
   direccion text,
   telefono text,
   correo_soporte text,
-  moneda text not null default 'Q' check (length(moneda) between 1 and 5),
   logo text check (
     logo is null
     or (length(logo) <= 400000 and logo ~ '^data:image/(png|jpeg|webp);base64,[A-Za-z0-9+/=]+$')
@@ -179,7 +178,7 @@ create table public.audit_log (
   tabla text not null,
   registro_id text not null,
   registro_codigo text,
-  accion text not null check (accion in ('CREAR','EDITAR','ELIMINAR','CONTRASEÑA')),
+  accion text not null check (accion in ('CREAR','EDITAR','ELIMINAR','CONTRASEÑA','RESPALDAR','RESTAURAR')),
   usuario_id uuid,
   usuario_email text,
   datos_anteriores jsonb,
@@ -311,6 +310,8 @@ declare
   despues jsonb := case when tg_op <> 'DELETE' then to_jsonb(new) end;
   fila jsonb;
 begin
+  -- Al restaurar una copia se anota un solo evento, no uno por registro.
+  if current_setting('sisca.restaurando', true) = 'si' then return null; end if;
   -- El logo es una imagen: no se copia al historial.
   if tg_table_name = 'business_settings' then
     antes := antes - 'logo'; despues := despues - 'logo';
@@ -576,6 +577,95 @@ begin
 end $$;
 
 -- ---------------------------------------------------------------------------
+-- Copias de seguridad: datos clínicos y del negocio. Las cuentas, los roles y el
+-- historial de auditoría no forman parte de la copia.
+-- ---------------------------------------------------------------------------
+create function public.exportar_respaldo()
+returns jsonb language plpgsql security definer set search_path = ''
+as $$
+declare copia jsonb;
+begin
+  if not public.tiene_permiso('P016') then
+    raise exception 'No tienes permiso para descargar copias de seguridad.';
+  end if;
+  -- Una sola consulta: todas las tablas corresponden al mismo instante.
+  select jsonb_build_object(
+    'aplicacion', 'SISCA', 'version', 1, 'creado', now(),
+    'tablas', jsonb_build_object(
+      'patients', coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at, t.id) from public.patients t), '[]'::jsonb),
+      'appointments', coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at, t.id) from public.appointments t), '[]'::jsonb),
+      'clinical_records', coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at, t.id) from public.clinical_records t), '[]'::jsonb),
+      'tooth_conditions', coalesce((select jsonb_agg(to_jsonb(t) order by t.record_id, t.pieza) from public.tooth_conditions t), '[]'::jsonb),
+      'treatments', coalesce((select jsonb_agg(to_jsonb(t) order by t.created_at, t.id) from public.treatments t), '[]'::jsonb),
+      'business_settings', (select jsonb_agg(to_jsonb(t)) from public.business_settings t)))
+  into copia;
+  insert into public.audit_log (tabla, registro_id, accion, usuario_id, usuario_email)
+  values ('respaldo', 'respaldo', 'RESPALDAR', auth.uid(), (select email from public.profiles where id = auth.uid()));
+  return copia;
+end $$;
+
+-- Reemplaza los datos actuales. Si algo falla no cambia nada: es una sola transacción.
+create function public.restaurar_respaldo(datos jsonb)
+returns void language plpgsql security definer set search_path = ''
+as $$
+declare
+  t jsonb := datos -> 'tablas';
+  nombre text;
+  mayor bigint;
+begin
+  if not public.tiene_permiso('P016') then
+    raise exception 'No tienes permiso para restaurar copias de seguridad.';
+  end if;
+  if datos ->> 'aplicacion' is distinct from 'SISCA' or datos ->> 'version' is distinct from '1' then
+    raise exception 'El archivo no es una copia de seguridad de SISCA.';
+  end if;
+  foreach nombre in array array['patients','appointments','clinical_records','tooth_conditions','treatments','business_settings'] loop
+    if jsonb_typeof(t -> nombre) is distinct from 'array' then
+      raise exception 'La copia de seguridad está incompleta.';
+    end if;
+  end loop;
+
+  perform set_config('sisca.restaurando', 'si', true);
+  lock table public.patients, public.appointments, public.clinical_records,
+    public.tooth_conditions, public.treatments in share row exclusive mode;
+  delete from public.treatments where true;
+  delete from public.tooth_conditions where true;
+  delete from public.clinical_records where true;
+  delete from public.appointments where true;
+  delete from public.patients where true;
+
+  insert into public.patients select * from jsonb_populate_recordset(null::public.patients, t -> 'patients');
+  -- Si el doctor ya no tiene cuenta, la cita conserva su nombre.
+  insert into public.appointments
+  select r.* from jsonb_array_elements(t -> 'appointments') f,
+    lateral jsonb_populate_record(null::public.appointments,
+      case when exists (select 1 from public.profiles p where p.id = (f ->> 'doctor_id')::uuid)
+        then f else f || '{"doctor_id": null}'::jsonb end) r;
+  insert into public.clinical_records select * from jsonb_populate_recordset(null::public.clinical_records, t -> 'clinical_records');
+  insert into public.tooth_conditions select * from jsonb_populate_recordset(null::public.tooth_conditions, t -> 'tooth_conditions');
+  insert into public.treatments select * from jsonb_populate_recordset(null::public.treatments, t -> 'treatments');
+  update public.business_settings b set nombre_comercial = r.nombre_comercial, direccion = r.direccion,
+    telefono = r.telefono, correo_soporte = r.correo_soporte, logo = r.logo
+  from jsonb_populate_recordset(null::public.business_settings, t -> 'business_settings') r where b.id;
+
+  -- Los números nuevos continúan después del mayor ya usado.
+  select max(substring(no_cita from '[0-9]+$')::bigint) into mayor from public.appointments;
+  if mayor is not null then perform setval('public.seq_citas', greatest(mayor, (select last_value from public.seq_citas))); end if;
+  select max(substring(no_ficha from '[0-9]+$')::bigint) into mayor from public.clinical_records;
+  if mayor is not null then perform setval('public.seq_expedientes', greatest(mayor, (select last_value from public.seq_expedientes))); end if;
+  select max(substring(no_tratamiento from '[0-9]+$')::bigint) into mayor from public.treatments;
+  if mayor is not null then perform setval('public.seq_tratamientos', greatest(mayor, (select last_value from public.seq_tratamientos))); end if;
+
+  perform set_config('sisca.restaurando', '', true);
+  insert into public.audit_log (tabla, registro_id, registro_codigo, accion, usuario_id, usuario_email, datos_nuevos)
+  values ('respaldo', 'respaldo', datos ->> 'creado', 'RESTAURAR', auth.uid(),
+    (select email from public.profiles where id = auth.uid()),
+    jsonb_build_object(
+      'pacientes', jsonb_array_length(t -> 'patients'), 'citas', jsonb_array_length(t -> 'appointments'),
+      'expedientes', jsonb_array_length(t -> 'clinical_records'), 'tratamientos', jsonb_array_length(t -> 'treatments')));
+end $$;
+
+-- ---------------------------------------------------------------------------
 -- Políticas de acceso (RLS)
 -- ---------------------------------------------------------------------------
 create policy ver on public.permissions for select to authenticated
@@ -677,7 +767,8 @@ grant execute on function
   public.formato_codigo(text, bigint), public.es_admin(), public.tiene_permiso(text),
   public.puede_otorgar_rol(uuid), public.puede_gestionar_usuario(uuid), public.mi_sesion(),
   public.listar_doctores(), public.estadisticas_sistema(), public.guardar_expediente(jsonb),
-  public.guardar_rol(jsonb, uuid[]), public.guardar_perfil(uuid, jsonb, uuid[]) to authenticated;
+  public.guardar_rol(jsonb, uuid[]), public.guardar_perfil(uuid, jsonb, uuid[]),
+  public.exportar_respaldo(), public.restaurar_respaldo(jsonb) to authenticated;
 grant all on all tables in schema public to service_role;
 grant all on all sequences in schema public to service_role;
 grant execute on all functions in schema public to service_role;
@@ -697,13 +788,11 @@ insert into public.permissions (codigo, nombre, descripcion, activo, sistema) va
   ('P007', 'Ver Historias Clínicas', 'Acceso a historiales médicos', true, true),
   ('P008', 'Editar Historias Clínicas', 'Modificar historiales', true, true),
   ('P009', 'Gestionar Tratamientos', 'Administrar tratamientos', true, true),
-  -- Sin módulo todavía: quedan inactivos hasta que existan.
-  ('P010', 'Ver Reportes', 'Acceso a reportes del sistema', false, true),
-  ('P011', 'Generar Facturas', 'Crear y emitir facturas', false, true),
-  ('P012', 'Ver Inventario', 'Consultar stock de productos', false, true),
+  ('P010', 'Ver Reportes', 'Reportes de las áreas a las que el rol tiene acceso', true, true),
   ('P013', 'Eliminar Registros', 'Eliminar citas, expedientes y tratamientos', true, true),
   ('P014', 'Ver Auditoría', 'Consultar el historial de cambios', true, true),
-  ('P015', 'Configurar Negocio', 'Nombre comercial, dirección, logotipo y contacto', true, true);
+  ('P015', 'Configurar Negocio', 'Nombre comercial, dirección, logotipo y contacto', true, true),
+  ('P016', 'Copias de Seguridad', 'Descargar y restaurar todos los datos clínicos', true, true);
 
 insert into public.roles (codigo, nombre, descripcion, sistema) values
   ('ADM', 'Administrativo', 'Acceso total al sistema', true),

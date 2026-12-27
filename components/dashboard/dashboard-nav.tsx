@@ -35,7 +35,7 @@ export function DashboardNav() {
           <span className="font-semibold text-lg hidden sm:inline-block">SISCA</span>
         </Link>
 
-        <nav className="hidden lg:flex items-center gap-1">
+        <nav className="hidden xl:flex items-center gap-1">
           {principales.map(({ href, label, icon: Icon }) => (
             <Button key={href} asChild variant={activa(href) ? "secondary" : "ghost"} size="sm">
               <Link href={href} aria-current={activa(href) ? "page" : undefined}><Icon /> {label}</Link>
@@ -74,7 +74,7 @@ export function DashboardNav() {
           </DropdownMenu>
 
           <Sheet open={abierto} onOpenChange={setAbierto}>
-            <SheetTrigger asChild className="lg:hidden">
+            <SheetTrigger asChild className="xl:hidden">
               <Button variant="ghost" size="icon" aria-label="Abrir menú"><Menu /></Button>
             </SheetTrigger>
             <SheetContent side="right" className="w-[280px]" aria-describedby={undefined}>

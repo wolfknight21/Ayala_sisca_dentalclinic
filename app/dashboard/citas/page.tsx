@@ -1,12 +1,14 @@
-import { CitasCliente } from "./cliente"
+"use client"
+
+import { Modulo } from "@/components/dashboard/modulo"
 import { obtenerCitas, obtenerDoctores, obtenerPacientes } from "@/lib/datos"
 import { hoyClinica } from "@/lib/fechas"
-import { exigirPermiso } from "@/lib/sesion"
+import { CitasCliente } from "./cliente"
 
-export default async function CitasPage() {
-  const sesion = await exigirPermiso("P006")
-  const [citas, doctores, pacientes] = await Promise.all([
-    obtenerCitas(), obtenerDoctores(), sesion.permisos.includes("P004") ? obtenerPacientes() : [],
-  ])
-  return <CitasCliente citas={citas} doctores={doctores} pacientes={pacientes} hoy={hoyClinica()} />
+export default function Page() {
+  return (
+    <Modulo permiso="P006" cargar={(puede) => Promise.all([obtenerCitas(), obtenerDoctores(), puede("P004") ? obtenerPacientes() : []])}>
+      {([citas, doctores, pacientes]) => <CitasCliente citas={citas} doctores={doctores} pacientes={pacientes} hoy={hoyClinica()} />}
+    </Modulo>
+  )
 }

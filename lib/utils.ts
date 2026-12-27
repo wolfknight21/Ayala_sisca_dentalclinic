@@ -11,8 +11,8 @@ export function contiene(texto: string | null | undefined, busqueda: string): bo
   return n(texto ?? "").includes(n(busqueda.trim()))
 }
 
-export function dinero(valor: number, moneda: string): string {
-  return `${moneda}${valor.toLocaleString("es-GT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })}`
+export function dinero(valor: number): string {
+  return valor.toLocaleString("es-GT", { minimumFractionDigits: 2, maximumFractionDigits: 2 })
 }
 
 /** Descarga un CSV que Excel abre con tildes correctas. */
@@ -24,10 +24,14 @@ export function descargarCsv(nombre: string, encabezados: string[], filas: (stri
     return `"${s.replace(/"/g, '""')}"`
   }
   const csv = "\uFEFF" + [encabezados, ...filas].map((f) => f.map(celda).join(",")).join("\r\n")
-  const url = URL.createObjectURL(new Blob([csv], { type: "text/csv;charset=utf-8" }))
+  descargar(`${nombre}.csv`, new Blob([csv], { type: "text/csv;charset=utf-8" }))
+}
+
+export function descargar(nombre: string, contenido: Blob) {
+  const url = URL.createObjectURL(contenido)
   const a = document.createElement("a")
   a.href = url
-  a.download = `${nombre}.csv`
+  a.download = nombre
   a.click()
   URL.revokeObjectURL(url)
 }

@@ -1,7 +1,13 @@
-import { ConfiguracionCliente } from "./cliente"
-import { exigirPermiso, obtenerNegocio } from "@/lib/sesion"
+"use client"
 
-export default async function ConfiguracionPage() {
-  await exigirPermiso("P015")
-  return <ConfiguracionCliente negocio={await obtenerNegocio()} />
+import { Modulo } from "@/components/dashboard/modulo"
+import { obtenerNegocio } from "@/lib/datos"
+import { ConfiguracionCliente } from "./cliente"
+
+export default function Page() {
+  return (
+    <Modulo permiso="P015" cargar={obtenerNegocio}>
+      {(negocio) => <ConfiguracionCliente negocio={negocio} />}
+    </Modulo>
+  )
 }

@@ -1,19 +1,9 @@
 /** @type {import('next').NextConfig} */
 const nextConfig = {
-  poweredByHeader: false,
-  async headers() {
-    return [
-      {
-        source: "/(.*)",
-        headers: [
-          { key: "X-Frame-Options", value: "DENY" },
-          { key: "X-Content-Type-Options", value: "nosniff" },
-          { key: "Referrer-Policy", value: "strict-origin-when-cross-origin" },
-          { key: "Permissions-Policy", value: "camera=(), microphone=(), geolocation=()" },
-        ],
-      },
-    ]
-  },
+  // Archivos estáticos para GitHub Pages: todo se consulta desde el navegador en Supabase.
+  output: "export",
+  trailingSlash: true,
+  basePath: process.env.NEXT_PUBLIC_RUTA_BASE || undefined,
 }
 
 export default nextConfig

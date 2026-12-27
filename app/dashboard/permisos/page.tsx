@@ -1,8 +1,13 @@
-import { PermisosCliente } from "./cliente"
-import { obtenerPermisos } from "@/lib/datos"
-import { exigirPermiso } from "@/lib/sesion"
+"use client"
 
-export default async function PermisosPage() {
-  await exigirPermiso("P003")
-  return <PermisosCliente permisos={await obtenerPermisos()} />
+import { Modulo } from "@/components/dashboard/modulo"
+import { obtenerPermisos } from "@/lib/datos"
+import { PermisosCliente } from "./cliente"
+
+export default function Page() {
+  return (
+    <Modulo permiso="P003" cargar={obtenerPermisos}>
+      {(permisos) => <PermisosCliente permisos={permisos} />}
+    </Modulo>
+  )
 }

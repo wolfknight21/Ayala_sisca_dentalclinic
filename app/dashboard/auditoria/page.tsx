@@ -1,4 +1,8 @@
+"use client"
+
 import Link from "next/link"
+import { useRouter, useSearchParams } from "next/navigation"
+import { Modulo } from "@/components/dashboard/modulo"
 import { Pagina } from "@/components/shared/pagina"
 import { Badge } from "@/components/ui/badge"
 import { Button } from "@/components/ui/button"
@@ -8,15 +12,17 @@ import { Label } from "@/components/ui/label"
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table"
 import { EVENTOS_POR_PAGINA, obtenerAuditoria } from "@/lib/datos"
 import { formatoFechaHora } from "@/lib/fechas"
-import { exigirPermiso } from "@/lib/sesion"
 import type { EventoAuditoria } from "@/lib/types"
 
 const MODULOS: Record<string, string> = {
   appointments: "Citas", patients: "Pacientes", clinical_records: "Expedientes", tooth_conditions: "Odontograma",
   treatments: "Tratamientos", profiles: "Usuarios", user_roles: "Roles de usuario", roles: "Roles",
   role_permissions: "Permisos de rol", permissions: "Permisos", business_settings: "Configuración",
+  respaldo: "Copias de seguridad",
 }
-const ACCIONES: Record<string, string> = { CREAR: "Creó", EDITAR: "Editó", ELIMINAR: "Eliminó", CONTRASEÑA: "Cambió contraseña" }
+const ACCIONES: Record<string, string> = { CREAR: "Creó", EDITAR: "Editó", ELIMINAR: "Eliminó", CONTRASEÑA: "Cambió contraseña",
+  RESPALDAR: "Descargó copia", RESTAURAR: "Restauró copia",
+}
 const OCULTOS = new Set(["id", "created_at", "updated_at", "patient_id", "record_id", "doctor_id", "user_id", "role_id", "permission_id", "sistema"])
 
 const mostrar = (v: unknown) =>
@@ -36,17 +42,26 @@ function detalle({ datos_anteriores: a, datos_nuevos: n }: EventoAuditoria): str
 
 const claseSelect = "h-9 w-full rounded-md border border-input bg-transparent px-3 text-sm"
 
-export default async function AuditoriaPage({ searchParams }: {
-  searchParams: Promise<{ modulo?: string; accion?: string; usuario?: string; pagina?: string }>
-}) {
-  await exigirPermiso("P014")
-  const p = await searchParams
-  const pagina = Math.max(1, Math.trunc(Number(p.pagina)) || 1)
-  const { eventos, total } = await obtenerAuditoria({ ...p, pagina })
+type Filtros = { modulo: string; accion: string; usuario: string }
+
+export default function Page() {
+  const q = useSearchParams()
+  const p: Filtros = { modulo: q.get("modulo") ?? "", accion: q.get("accion") ?? "", usuario: q.get("usuario") ?? "" }
+  const pagina = Math.max(1, Math.trunc(Number(q.get("pagina"))) || 1)
+  const clave = q.toString()
+  return (
+    <Modulo permiso="P014" clave={clave} cargar={() => obtenerAuditoria({ ...p, pagina })}>
+      {({ eventos, total }) => <Auditoria key={clave} p={p} pagina={pagina} eventos={eventos} total={total} />}
+    </Modulo>
+  )
+}
+
+function Auditoria({ p, pagina, eventos, total }: { p: Filtros; pagina: number; eventos: EventoAuditoria[]; total: number }) {
+  const router = useRouter()
   const paginas = Math.max(1, Math.ceil(total / EVENTOS_POR_PAGINA))
-  const enlace = (n: number) => {
+  const enlace = (n: number, filtros = p) => {
     const q = new URLSearchParams({ pagina: String(n) })
-    for (const k of ["modulo", "accion", "usuario"] as const) if (p[k]) q.set(k, p[k])
+    for (const k of ["modulo", "accion", "usuario"] as const) if (filtros[k]) q.set(k, filtros[k])
     return `/dashboard/auditoria?${q}`
   }
 
@@ -54,24 +69,27 @@ export default async function AuditoriaPage({ searchParams }: {
     <Pagina titulo="Historial y Auditoría" descripcion="Registro de cambios hechos por los usuarios">
       <Card className="border-border/50 mb-6">
         <CardContent>
-          <form className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end">
+          <form className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-4 gap-4 items-end" onSubmit={(e) => {
+            e.preventDefault()
+            router.push(enlace(1, Object.fromEntries(new FormData(e.currentTarget)) as Filtros))
+          }}>
             <div className="space-y-2">
               <Label htmlFor="modulo">Módulo</Label>
-              <select id="modulo" name="modulo" defaultValue={p.modulo ?? ""} className={claseSelect}>
+              <select id="modulo" name="modulo" defaultValue={p.modulo} className={claseSelect}>
                 <option value="">Todos</option>
                 {Object.entries(MODULOS).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </div>
             <div className="space-y-2">
               <Label htmlFor="accion">Acción</Label>
-              <select id="accion" name="accion" defaultValue={p.accion ?? ""} className={claseSelect}>
+              <select id="accion" name="accion" defaultValue={p.accion} className={claseSelect}>
                 <option value="">Todas</option>
                 {Object.entries(ACCIONES).map(([v, l]) => <option key={v} value={v}>{l}</option>)}
               </select>
             </div>
             <div className="space-y-2">
               <Label htmlFor="usuario">Correo del usuario</Label>
-              <Input id="usuario" name="usuario" defaultValue={p.usuario ?? ""} />
+              <Input id="usuario" name="usuario" defaultValue={p.usuario} />
             </div>
             <div className="flex gap-2">
               <Button className="flex-1">Buscar</Button>

@@ -1,10 +1,14 @@
-import { TratamientosCliente } from "./cliente"
+"use client"
+
+import { Modulo } from "@/components/dashboard/modulo"
 import { obtenerExpedientesResumen, obtenerTratamientos } from "@/lib/datos"
 import { hoyClinica } from "@/lib/fechas"
-import { exigirPermiso } from "@/lib/sesion"
+import { TratamientosCliente } from "./cliente"
 
-export default async function TratamientosPage() {
-  await exigirPermiso("P009")
-  const [tratamientos, expedientes] = await Promise.all([obtenerTratamientos(), obtenerExpedientesResumen()])
-  return <TratamientosCliente tratamientos={tratamientos} expedientes={expedientes} hoy={hoyClinica()} />
+export default function Page() {
+  return (
+    <Modulo permiso="P009" cargar={() => Promise.all([obtenerTratamientos(), obtenerExpedientesResumen()])}>
+      {([tratamientos, expedientes]) => <TratamientosCliente tratamientos={tratamientos} expedientes={expedientes} hoy={hoyClinica()} />}
+    </Modulo>
+  )
 }

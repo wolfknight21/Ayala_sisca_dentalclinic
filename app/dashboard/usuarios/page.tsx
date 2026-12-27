@@ -1,9 +1,13 @@
-import { UsuariosCliente } from "./cliente"
-import { obtenerRoles, obtenerUsuarios } from "@/lib/datos"
-import { exigirPermiso } from "@/lib/sesion"
+"use client"
 
-export default async function UsuariosPage() {
-  await exigirPermiso("P001")
-  const [usuarios, roles] = await Promise.all([obtenerUsuarios(), obtenerRoles()])
-  return <UsuariosCliente usuarios={usuarios} roles={roles} />
+import { Modulo } from "@/components/dashboard/modulo"
+import { obtenerRoles, obtenerUsuarios } from "@/lib/datos"
+import { UsuariosCliente } from "./cliente"
+
+export default function Page() {
+  return (
+    <Modulo permiso="P001" cargar={() => Promise.all([obtenerUsuarios(), obtenerRoles()])}>
+      {([usuarios, roles]) => <UsuariosCliente usuarios={usuarios} roles={roles} />}
+    </Modulo>
+  )
 }

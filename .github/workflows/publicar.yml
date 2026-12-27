@@ -1,0 +1,42 @@
+name: Publicar en GitHub Pages
+
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+  pages: write
+  id-token: write
+
+concurrency:
+  group: pages
+  cancel-in-progress: false
+
+jobs:
+  publicar:
+    runs-on: ubuntu-latest
+    environment:
+      name: github-pages
+      url: ${{ steps.publicacion.outputs.page_url }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: pnpm/action-setup@v6
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+          cache: pnpm
+      - run: pnpm install --frozen-lockfile
+      - run: pnpm typecheck
+      - run: pnpm build
+        env:
+          NEXT_PUBLIC_RUTA_BASE: /${{ github.event.repository.name }}
+          # Datos públicos: viajan al navegador. La protección está en las reglas de la base.
+          NEXT_PUBLIC_SUPABASE_URL: https://ysssqrllhupcppmysiyq.supabase.co
+          NEXT_PUBLIC_SUPABASE_PUBLISHABLE_KEY: sb_publishable_7pza-dNHe5hFgsCbPSCLwQ_xmf8-gZB
+      - uses: actions/upload-pages-artifact@v5
+        with:
+          path: out
+      - id: publicacion
+        uses: actions/deploy-pages@v5

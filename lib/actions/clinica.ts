@@ -1,9 +1,7 @@
-"use server"
-
-import { revalidatePath } from "next/cache"
 import { z } from "zod"
-import { createClient } from "@/lib/supabase/server"
+import { supabase } from "@/lib/supabase"
 import { ESTADOS_CITA, OCLUSIONES, TIPOS_CONSULTA, type Resultado } from "@/lib/types"
+import { refrescar } from "@/lib/usar-datos"
 import { explicar, fallo, resultadoFilas, validar } from "./comun"
 
 const fecha = (m: string) => z.string().regex(/^\d{4}-\d{2}-\d{2}$/, m)
@@ -28,7 +26,6 @@ export async function guardarCita(entrada: z.input<typeof esquemaCita>): Promise
   const v = validar(esquemaCita, entrada)
   if ("error" in v) return fallo(v.error)
   const { id, doctor_id, ...cita } = v.datos
-  const supabase = await createClient()
 
   let doctor: { doctor_id?: string | null; doctor_nombre?: string | null } = {}
   if (doctor_id === null) doctor = { doctor_id: null, doctor_nombre: null }
@@ -47,7 +44,6 @@ export async function guardarCita(entrada: z.input<typeof esquemaCita>): Promise
 }
 
 export async function eliminarCita(id: string): Promise<Resultado> {
-  const supabase = await createClient()
   return resultadoFilas(await supabase.from("appointments").delete().eq("id", id).select("id"), "Cita eliminada.")
 }
 
@@ -74,15 +70,13 @@ const esquemaExpediente = z.object({
 export async function guardarExpediente(entrada: z.input<typeof esquemaExpediente>): Promise<Resultado> {
   const v = validar(esquemaExpediente, entrada)
   if ("error" in v) return fallo(v.error)
-  const supabase = await createClient()
   const { data, error } = await supabase.rpc("guardar_expediente", { datos: v.datos })
   if (error) return fallo(explicar(error))
-  revalidatePath("/dashboard", "layout")
+  refrescar()
   return { ok: true, mensaje: `Expediente ${data} guardado.` }
 }
 
 export async function eliminarExpediente(id: string): Promise<Resultado> {
-  const supabase = await createClient()
   return resultadoFilas(await supabase.from("clinical_records").delete().eq("id", id).select("id"), "Expediente eliminado.")
 }
 
@@ -99,7 +93,6 @@ export async function guardarTratamiento(entrada: z.input<typeof esquemaTratamie
   const v = validar(esquemaTratamiento, entrada)
   if ("error" in v) return fallo(v.error)
   const { id, ...fila } = v.datos
-  const supabase = await createClient()
   const r = id
     ? await supabase.from("treatments").update(fila).eq("id", id).select("no_tratamiento")
     : await supabase.from("treatments").insert(fila).select("no_tratamiento")
@@ -107,6 +100,5 @@ export async function guardarTratamiento(entrada: z.input<typeof esquemaTratamie
 }
 
 export async function eliminarTratamiento(id: string): Promise<Resultado> {
-  const supabase = await createClient()
   return resultadoFilas(await supabase.from("treatments").delete().eq("id", id).select("id"), "Tratamiento eliminado.")
 }

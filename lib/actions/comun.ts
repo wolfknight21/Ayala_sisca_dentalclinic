@@ -1,7 +1,6 @@
-import "server-only"
-import { revalidatePath } from "next/cache"
 import type { z } from "zod"
 import type { Resultado } from "@/lib/types"
+import { refrescar } from "@/lib/usar-datos"
 
 const SIN_PERMISO = "No tienes permiso para esta acción, o el registro ya no existe."
 
@@ -34,7 +33,7 @@ export function resultadoFilas(
 ): Resultado {
   if (r.error) return fallo(explicar(r.error))
   if (!r.data?.length) return fallo(SIN_PERMISO)
-  revalidatePath("/dashboard", "layout")
+  refrescar()
   return { ok: true, mensaje }
 }
 

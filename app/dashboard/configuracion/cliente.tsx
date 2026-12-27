@@ -27,7 +27,7 @@ export function ConfiguracionCliente({ negocio }: { negocio: Negocio }) {
   const { pendiente, ejecutar } = useAccion()
   const [form, setForm] = useState({
     nombre_comercial: negocio.nombre_comercial, direccion: negocio.direccion ?? "", telefono: negocio.telefono ?? "",
-    correo_soporte: negocio.correo_soporte ?? "", moneda: negocio.moneda, logo: negocio.logo,
+    correo_soporte: negocio.correo_soporte ?? "", logo: negocio.logo,
   })
   const poner = (cambios: Partial<typeof form>) => setForm((f) => ({ ...f, ...cambios }))
 
@@ -62,10 +62,7 @@ export function ConfiguracionCliente({ negocio }: { negocio: Negocio }) {
             </div>
             <Campo etiqueta="Nombre comercial *" required maxLength={100} valor={form.nombre_comercial} onCambio={(v) => poner({ nombre_comercial: v })} />
             <Campo etiqueta="Dirección" valor={form.direccion} onCambio={(v) => poner({ direccion: v })} />
-            <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
-              <Campo etiqueta="Teléfono" type="tel" valor={form.telefono} onCambio={(v) => poner({ telefono: v })} />
-              <Campo etiqueta="Símbolo de moneda *" required maxLength={5} valor={form.moneda} onCambio={(v) => poner({ moneda: v })} />
-            </div>
+            <Campo etiqueta="Teléfono" type="tel" valor={form.telefono} onCambio={(v) => poner({ telefono: v })} />
             <Campo etiqueta="Correo de soporte" type="email" placeholder="Se muestra en Contactar soporte" valor={form.correo_soporte} onCambio={(v) => poner({ correo_soporte: v })} />
             <Button disabled={pendiente}>{pendiente ? <Loader2 className="animate-spin" /> : <Save />} Guardar</Button>
           </form>
