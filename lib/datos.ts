@@ -1,6 +1,6 @@
-import { supabase } from "@/lib/supabase"
+import { ESPACIO_IMAGENES, supabase } from "@/lib/supabase"
 import type {
-  Cita, Doctor, EventoAuditoria, Expediente, ExpedienteResumen, Negocio, Paciente, Permiso, PiezaMarcada, Rol,
+  Cita, Doctor, EstadoOdontograma, EventoAuditoria, Expediente, ExpedienteResumen, ImagenClinica, Negocio, Paciente, Permiso, PiezaMarcada, Rol,
   RolConPermisos, Tratamiento, TratamientoReporte, Usuario,
 } from "@/lib/types"
 
@@ -79,7 +79,7 @@ export async function obtenerExpedientes(): Promise<Expediente[]> {
     Omit<Expediente, "odontograma"> & { tooth_conditions: { pieza: number; condicion: PiezaMarcada["condition"] }[] }
   >((a, b) =>
     supabase.from("clinical_records")
-      .select("id, no_ficha, no_cita, nombre_medico, motivo_consulta, historia_medica, historia_odontologica, dolor_dentario, otras, evaluacion_oclusion, observaciones, created_at, paciente:patients(nombre, edad, sexo, telefono), tooth_conditions(pieza, condicion)")
+      .select("id, patient_id, no_ficha, no_cita, nombre_medico, motivo_consulta, historia_medica, historia_odontologica, dolor_dentario, otras, evaluacion_oclusion, observaciones, created_at, paciente:patients(nombre, edad, sexo, telefono), tooth_conditions(pieza, condicion)")
       .order("created_at", { ascending: false }).order("id").range(a, b),
   )
   return filas.map(({ tooth_conditions, ...f }) => ({
@@ -88,6 +88,29 @@ export async function obtenerExpedientes(): Promise<Expediente[]> {
       .map((t) => ({ id: t.pieza, condition: t.condicion }))
       .sort((x, y) => x.id - y.id),
   }))
+}
+
+/** Historial de todas las fichas del paciente, del más antiguo al más reciente, y sus imágenes, de la más nueva a la más antigua. */
+export async function obtenerEvolucion(paciente: string): Promise<{ estados: EstadoOdontograma[]; imagenes: ImagenClinica[] }> {
+  type Ficha = { ficha: { no_ficha: string } }
+  const [estados, imagenes] = await Promise.all([
+    todas<Omit<EstadoOdontograma, "no_ficha"> & Ficha>((a, b) =>
+      supabase.from("odontogram_history").select("id, fecha, piezas, ficha:clinical_records!inner(no_ficha, patient_id)")
+        .eq("ficha.patient_id", paciente).order("fecha").order("created_at").order("id").range(a, b)),
+    todas<Omit<ImagenClinica, "no_ficha" | "url"> & Ficha>((a, b) =>
+      supabase.from("clinical_images").select("id, fecha, tipo, pieza, nota, ruta, ficha:clinical_records!inner(no_ficha, patient_id)")
+        .eq("ficha.patient_id", paciente).order("fecha", { ascending: false }).order("created_at", { ascending: false }).order("id").range(a, b)),
+  ])
+  const enlaces = new Map<string, string>()
+  if (imagenes.length) {
+    const { data, error } = await supabase.storage.from(ESPACIO_IMAGENES).createSignedUrls(imagenes.map((i) => i.ruta), 8 * 3600)
+    if (error) throw new Error(error.message)
+    for (const e of data) if (e.path && e.signedUrl) enlaces.set(e.path, e.signedUrl)
+  }
+  return {
+    estados: estados.map(({ ficha, ...e }) => ({ ...e, no_ficha: ficha.no_ficha })),
+    imagenes: imagenes.map(({ ficha, ...i }) => ({ ...i, no_ficha: ficha.no_ficha, url: enlaces.get(i.ruta) ?? null })),
+  }
 }
 
 export async function obtenerExpedientesResumen() {

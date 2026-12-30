@@ -1,6 +1,7 @@
 import { z } from "zod"
-import { supabase } from "@/lib/supabase"
-import { ESTADOS_CITA, OCLUSIONES, TIPOS_CONSULTA, type Resultado } from "@/lib/types"
+import { aJpeg } from "@/lib/imagenes"
+import { ESPACIO_IMAGENES, supabase } from "@/lib/supabase"
+import { ESTADOS_CITA, OCLUSIONES, TIPOS_CONSULTA, TIPOS_IMAGEN, type Resultado } from "@/lib/types"
 import { refrescar } from "@/lib/usar-datos"
 import { explicar, fallo, resultadoFilas, validar } from "./comun"
 
@@ -77,7 +78,61 @@ export async function guardarExpediente(entrada: z.input<typeof esquemaExpedient
 }
 
 export async function eliminarExpediente(id: string): Promise<Resultado> {
-  return resultadoFilas(await supabase.from("clinical_records").delete().eq("id", id).select("id"), "Expediente eliminado.")
+  const { data } = await supabase.from("clinical_images").select("ruta").eq("record_id", id)
+  const r = resultadoFilas(await supabase.from("clinical_records").delete().eq("id", id).select("id"), "Expediente eliminado.")
+  if (r.ok && data?.length) await borrarArchivos(data.map((i) => i.ruta as string))
+  return r
+}
+
+const archivos = () => supabase.storage.from(ESPACIO_IMAGENES)
+
+/** El registro ya no existe: si el archivo queda huérfano solo ocupa espacio, nadie lo ve en la ficha. */
+async function borrarArchivos(rutas: string[]) {
+  const { error } = await archivos().remove(rutas)
+  if (error) console.error("Borrar imágenes:", error.message)
+}
+
+const esquemaImagen = z.object({
+  record_id: z.uuid(),
+  fecha: fecha("Indica la fecha de la imagen."),
+  tipo: z.enum(TIPOS_IMAGEN, "Selecciona el tipo de imagen."),
+  pieza: z.number().int().nullable(),
+  nota: opcional(500),
+})
+
+export async function subirImagenes(elegidas: File[], entrada: z.input<typeof esquemaImagen>): Promise<Resultado> {
+  const v = validar(esquemaImagen, entrada)
+  if ("error" in v) return fallo(v.error)
+  if (!elegidas.length) return fallo("Elige al menos una imagen.")
+  let subidas = 0
+  const terminar = (error: string) => {
+    if (subidas) refrescar()
+    return fallo(subidas ? `Se subieron ${subidas} de ${elegidas.length} imágenes. ${error}` : error)
+  }
+  for (const archivo of elegidas) {
+    const imagen = await aJpeg(archivo)
+    if (!imagen) return terminar(`No se pudo leer "${archivo.name}". Usa una imagen JPG, PNG o WebP.`)
+    const ruta = `${v.datos.record_id}/${crypto.randomUUID()}.jpg`
+    const subida = await archivos().upload(ruta, imagen, { contentType: "image/jpeg", cacheControl: "31536000" })
+    if (subida.error) {
+      console.error("Subir imagen:", subida.error.message)
+      return terminar("No se pudo subir la imagen. Revisa tu internet y tus permisos.")
+    }
+    const { error } = await supabase.from("clinical_images").insert({ ...v.datos, ruta })
+    if (error) {
+      await borrarArchivos([ruta])
+      return terminar(explicar(error))
+    }
+    subidas++
+  }
+  refrescar()
+  return { ok: true, mensaje: subidas === 1 ? "Imagen guardada." : `${subidas} imágenes guardadas.` }
+}
+
+export async function eliminarImagen(id: string, ruta: string): Promise<Resultado> {
+  const r = resultadoFilas(await supabase.from("clinical_images").delete().eq("id", id).select("id"), "Imagen eliminada.")
+  if (r.ok) await borrarArchivos([ruta])
+  return r
 }
 
 const esquemaTratamiento = z.object({

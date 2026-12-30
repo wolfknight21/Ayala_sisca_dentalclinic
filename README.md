@@ -1,6 +1,6 @@
 # SISCA · Clínica Dental Ayala
 
-Sistema de gestión: citas, expedientes con odontograma, tratamientos, reportes en PDF, usuarios, roles, permisos, auditoría, copias de seguridad y configuración del negocio.
+Sistema de gestión: citas, expedientes con odontograma, evolución del paciente con fotos y radiografías, tratamientos, reportes en PDF, usuarios, roles, permisos, auditoría, copias de seguridad y configuración del negocio.
 
 La app son archivos estáticos hechos con Next.js que se publican en GitHub Pages. El navegador consulta Supabase directamente y las reglas de la base de datos (RLS) deciden qué puede ver y cambiar cada persona.
 
@@ -19,6 +19,18 @@ La app son archivos estáticos hechos con Next.js que se publican en GitHub Page
 - [ ] **Conectar un servicio de correo (SMTP)** para que "¿Olvidaste tu contraseña?" funcione con todo el equipo. El correo incluido en Supabase [solo envía a los miembros de la cuenta de Supabase](https://supabase.com/docs/guides/auth/auth-smtp), con un máximo de 2 correos por hora. Se puede usar una cuenta de Gmail de la clínica.
 
 El SMTP no hace falta para empezar: mientras tanto, un administrador puede cambiar la contraseña de cualquier persona en **Usuarios**.
+
+## Integraciones futuras
+
+Ideas para que el sistema destaque frente a otros parecidos.
+
+| Integración | Qué aporta | Estado |
+|---|---|---|
+| **Recordatorio por WhatsApp** | Un botón en cada cita abre WhatsApp con el mensaje escrito: fecha, hora y doctor. No tiene costo; el envío automático necesitaría un servicio de pago | Pendiente |
+| **[Evolución del odontograma](#25-evolución-del-odontograma)** | Compara la boca del paciente entre visitas | ✅ Integrada |
+| **[Fotos y radiografías](#26-fotos-y-radiografías)** | Guarda en la ficha las imágenes del paciente y compara el antes y el después | ✅ Integrada |
+| **Plan de tratamiento con firma** | El paciente ve en la tablet lo que se le hará, firma ahí mismo y recibe el PDF | Pendiente |
+| **Pacientes por volver** | Lista de quienes llevan más de 6 meses sin visita, con botón de WhatsApp para invitarlos | Pendiente |
 
 ## Funciones del sistema
 
@@ -415,9 +427,10 @@ flowchart LR
 
 - Descargar una copia completa (.json)
 - Descargar los datos clínicos en Excel, para consultarlos
+- Descargar todas las fotos y radiografías (.zip)
 - Restaurar el sistema a partir de una copia anterior
 
-**Por dentro:** la copia incluye pacientes, citas, expedientes, odontogramas, tratamientos y configuración, no las cuentas ni los roles. Restaurar **reemplaza** los datos actuales; antes descarga una copia de lo que había, y si algo falla no cambia nada. El archivo contiene datos médicos sin cifrar, así que debe guardarse en un lugar seguro. Usa `P016`.
+**Por dentro:** la copia incluye pacientes, citas, expedientes, odontogramas con su evolución, tratamientos y configuración, no las cuentas ni los roles. De las fotos y radiografías guarda los datos, no el archivo: al restaurar vuelven a su ficha las que sigan en Supabase. Restaurar **reemplaza** los datos actuales; antes descarga una copia de lo que había, y si algo falla no cambia nada. El archivo contiene datos médicos sin cifrar, así que debe guardarse en un lugar seguro. Usa `P016`.
 
 #### 20. Cifrado
 
@@ -491,11 +504,53 @@ flowchart LR
 
 **Por dentro:** cada cambio en `main` publica la aplicación de nuevo con GitHub Actions. Los datos están aparte, en Supabase, y publicar no los modifica.
 
+### Fase 5: Evolución del paciente
+
+#### 25. Evolución del odontograma
+
+```mermaid
+flowchart LR
+  A[Guardar la ficha] --> B{¿Cambió el odontograma?}
+  B -->|No| X[No agrega nada]
+  B -->|Sí| C[(Guarda el estado de ese día)]
+  C --> D[Lista de visitas]
+  D -->|elegir dos fechas| E[Antes y después]
+  E --> F[Piezas que cambiaron]
+```
+
+- Guarda solo el estado del odontograma de cada día en que cambia
+- Lista de visitas con la cantidad de cambios
+- Dos odontogramas juntos, antes y después, con las piezas que cambiaron resaltadas
+- Resumen de cada cambio, por ejemplo "16 Caries → Tratamiento"
+
+**Por dentro:** la tabla `odontogram_history` tiene un registro por ficha y por día. Lo escribe la base de datos al guardar la ficha; desde la aplicación nadie puede editarlo. Lo que se marca y se corrige el mismo día no cuenta como cambio. Si el paciente tiene varias fichas, se muestran todas en la misma línea de tiempo. Usa `P007` para ver.
+
+#### 26. Fotos y radiografías
+
+```mermaid
+flowchart LR
+  A[Imagen de otra aplicación o de la cámara] -->|elegir o pegar| B[El navegador la reduce]
+  B --> C{¿Tiene permiso de editar historias?}
+  C -->|No| X[No se guarda]
+  C -->|Sí| D[(Espacio privado de Supabase)]
+  D --> E[Galería del paciente]
+  E -->|marcar dos| F[Antes y después]
+```
+
+- Subir una o varias imágenes JPG, PNG o WebP, o pegarlas con Ctrl + V
+- Tipo de imagen: radiografía, fotografía, odontograma u otra
+- Fecha, pieza dental y nota
+- Filtrar por pieza y ampliar cada imagen
+- Comparar dos imágenes lado a lado
+- Eliminar imágenes
+
+**Por dentro:** la aplicación con la que se toma la imagen no se conecta con el sistema: se exporta como JPG o PNG y se sube a la ficha. El navegador la reduce a 2400 píxeles y le quita datos ocultos, como la ubicación. Se guarda en el espacio privado `imagenes-clinicas` y se abre con enlaces temporales. Es para consulta: conserva la radiografía original en la aplicación que la tomó. El plan gratuito de Supabase incluye 1 GB para archivos. Usa `P007` para ver, `P008` para subir, y también `P013` para eliminar.
+
 ## Instalación desde cero
 
 Estos pasos ya están hechos en la app publicada. Solo sirven para instalar SISCA en otro proyecto de Supabase.
 
-1. **Base de datos.** En Supabase, abre *SQL Editor*, pega `supabase/migrations/20261227000000_esquema_inicial.sql` y ejecútalo una sola vez, en un proyecto vacío.
+1. **Base de datos.** En Supabase, abre *SQL Editor*, pega y ejecuta los archivos de `supabase/migrations`, en el orden de su nombre y una sola vez cada uno, en un proyecto vacío.
 2. **Función de usuarios.** En *Edge Functions*, crea una función llamada `usuarios` con el contenido de `supabase/functions/usuarios/index.ts` y desactiva *Verify JWT*: la función comprueba la sesión y los permisos por su cuenta. Sin ella no se pueden crear cuentas desde la app.
 3. **Primer administrador.** En *Authentication > Users > Add user*, crea la cuenta con *Auto Confirm User*. Después ejecuta en el SQL Editor:
    ```sql

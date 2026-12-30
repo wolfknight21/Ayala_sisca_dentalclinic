@@ -2,6 +2,7 @@
 
 import { Dialog, DialogContent, DialogDescription, DialogHeader, DialogTitle } from "@/components/ui/dialog"
 import { PIEZA } from "@/lib/pdf"
+import { cn } from "@/lib/utils"
 import type { CondicionPieza, PiezaMarcada } from "@/lib/types"
 
 export const CONDICIONES: { value: CondicionPieza; label: string; color: string }[] = [
@@ -24,8 +25,8 @@ const toothConditionColors: Record<CondicionPieza, string> = {
 }
 
 /** Pieza con su número y, como en la ficha impresa, la letra de su condición. */
-function Tooth({ id, condition, onClick, isUpper, disabled }: {
-  id: number; condition: CondicionPieza; onClick: () => void; isUpper: boolean; disabled: boolean
+function Tooth({ id, condition, onClick, isUpper, disabled, etiqueta, resaltada }: {
+  id: number; condition: CondicionPieza; onClick: () => void; isUpper: boolean; disabled: boolean; etiqueta?: string; resaltada?: boolean
 }) {
   const numero = <span className="font-mono text-[11px] @2xl:text-xs text-muted-foreground">{id}</span>
   return (
@@ -33,8 +34,9 @@ function Tooth({ id, condition, onClick, isUpper, disabled }: {
       type="button"
       onClick={onClick}
       disabled={disabled}
-      className="group flex min-w-0 flex-1 max-w-14 flex-col items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-ring disabled:cursor-not-allowed"
-      aria-label={`Pieza ${id}: ${nombreCondicion(condition)}`}
+      className={cn("group flex min-w-0 flex-1 max-w-14 flex-col items-center gap-1 rounded focus-visible:outline-2 focus-visible:outline-ring",
+        etiqueta ? "disabled:cursor-default" : "disabled:cursor-not-allowed", resaltada && "bg-primary/15 ring-2 ring-primary")}
+      aria-label={`${etiqueta ? `${etiqueta}, pieza` : "Pieza"} ${id}: ${nombreCondicion(condition)}${resaltada ? " (cambió)" : ""}`}
       title={`Pieza ${id} - ${nombreCondicion(condition)}`}
     >
       {isUpper && numero}
@@ -65,8 +67,10 @@ const ARCADAS = [
 ]
 
 /** Las piezas crecen con el espacio disponible. En un teléfono cada cuadrante va en su propia fila. */
-export function Odontogram({ teeth, onToothClick, disabled }: {
-  teeth: PiezaMarcada[]; onToothClick: (id: number) => void; disabled: boolean
+export function Odontogram({ teeth, onToothClick, disabled, etiqueta, resaltar }: {
+  teeth: PiezaMarcada[]; onToothClick?: (id: number) => void; disabled: boolean
+  /** Distingue los odontogramas de solo lectura del que se está editando. */
+  etiqueta?: string; resaltar?: number[]
 }) {
   const condicion = (id: number) => teeth.find((t) => t.id === id)?.condition ?? "normal"
   return (
@@ -79,7 +83,8 @@ export function Odontogram({ teeth, onToothClick, disabled }: {
                 <p className="mb-1 text-center text-xs text-muted-foreground @lg:hidden">{nombre}</p>
                 <div className={`flex justify-center gap-1 @2xl:gap-1.5 ${i === 0 ? "@lg:justify-end" : "@lg:justify-start"}`}>
                   {piezas.map((id) => (
-                    <Tooth key={id} id={id} condition={condicion(id)} onClick={() => onToothClick(id)} isUpper={superior} disabled={disabled} />
+                    <Tooth key={id} id={id} condition={condicion(id)} onClick={() => onToothClick?.(id)} isUpper={superior} disabled={disabled}
+                      etiqueta={etiqueta} resaltada={resaltar?.includes(id)} />
                   ))}
                 </div>
               </div>

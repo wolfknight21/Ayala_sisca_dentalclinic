@@ -90,6 +90,7 @@ export const HISTORIA_ODONTOLOGICA = [
 
 export interface Expediente {
   id: string
+  patient_id: string
   no_ficha: string
   no_cita: string | null
   nombre_medico: string | null
@@ -106,6 +107,28 @@ export interface Expediente {
 }
 
 /** Lo mínimo de un expediente para asociarle tratamientos. */
+export const TIPOS_IMAGEN = ["Radiografía", "Fotografía", "Odontograma", "Otra"] as const
+
+/** Odontograma de una ficha al final de un día en que cambió. */
+export interface EstadoOdontograma {
+  id: string
+  fecha: string
+  no_ficha: string
+  piezas: PiezaMarcada[]
+}
+
+export interface ImagenClinica {
+  id: string
+  fecha: string
+  tipo: (typeof TIPOS_IMAGEN)[number]
+  pieza: number | null
+  nota: string | null
+  ruta: string
+  no_ficha: string
+  /** Enlace temporal; null si el archivo no se pudo leer. */
+  url: string | null
+}
+
 export interface ExpedienteResumen {
   id: string
   no_ficha: string

@@ -16,14 +16,14 @@ import type { EventoAuditoria } from "@/lib/types"
 
 const MODULOS: Record<string, string> = {
   appointments: "Citas", patients: "Pacientes", clinical_records: "Expedientes", tooth_conditions: "Odontograma",
-  treatments: "Tratamientos", profiles: "Usuarios", user_roles: "Roles de usuario", roles: "Roles",
+  treatments: "Tratamientos", clinical_images: "Imágenes", profiles: "Usuarios", user_roles: "Roles de usuario", roles: "Roles",
   role_permissions: "Permisos de rol", permissions: "Permisos", business_settings: "Configuración",
   respaldo: "Copias de seguridad",
 }
 const ACCIONES: Record<string, string> = { CREAR: "Creó", EDITAR: "Editó", ELIMINAR: "Eliminó", CONTRASEÑA: "Cambió contraseña",
   RESPALDAR: "Descargó copia", RESTAURAR: "Restauró copia",
 }
-const OCULTOS = new Set(["id", "created_at", "updated_at", "patient_id", "record_id", "doctor_id", "user_id", "role_id", "permission_id", "sistema"])
+const OCULTOS = new Set(["id", "created_at", "updated_at", "patient_id", "record_id", "doctor_id", "user_id", "role_id", "permission_id", "sistema", "ruta"])
 
 const mostrar = (v: unknown) =>
   v === null || v === undefined || v === "" ? "vacío"

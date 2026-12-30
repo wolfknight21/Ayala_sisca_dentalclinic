@@ -31,6 +31,12 @@ export async function descargarExcel(nombre: string, { tablas: t }: Respaldo) {
     ["Tratamientos", ["No. Tratamiento", "No. Ficha", "Paciente", "Fecha", "Pieza", "Tratamiento", "Valor"],
       t.treatments.map((x) => [v(x.no_tratamiento), v(fichas.get(x.record_id)?.no_ficha), paciente(fichas.get(x.record_id)),
         formatoFecha(String(x.fecha_tratamiento)), v(x.pieza), v(x.tratamiento), v(x.valor)])],
+    ["Evolución", ["No. Ficha", "Paciente", "Fecha", "Piezas marcadas"],
+      t.odontogram_history.map((h) => [v(fichas.get(h.record_id)?.no_ficha), paciente(fichas.get(h.record_id)), formatoFecha(String(h.fecha)),
+        (h.piezas as { id: number; condition: string }[]).map((p) => `${p.id}: ${p.condition}`).join(", ")])],
+    ["Imágenes", ["No. Ficha", "Paciente", "Fecha", "Tipo", "Pieza", "Nota"],
+      t.clinical_images.map((i) => [v(fichas.get(i.record_id)?.no_ficha), paciente(fichas.get(i.record_id)), formatoFecha(String(i.fecha)),
+        v(i.tipo), v(i.pieza), v(i.nota)])],
   ]
   const libro = escribir(hojas.map(([sheet, titulos, filas]) => ({
     sheet, stickyRowsCount: 1, columns: titulos.map((x) => ({ width: Math.max(14, x.length + 4) })),

@@ -24,6 +24,7 @@ import {
 } from "@/lib/types"
 import { useAccion } from "@/lib/usar-accion"
 import { cn, contiene, descargarCsv, dinero } from "@/lib/utils"
+import { Evolucion } from "./evolucion"
 import { ConditionDialog, CONDICIONES, nombreCondicion, Odontogram } from "./odontograma"
 
 const VACIO = {
@@ -320,6 +321,8 @@ export function ExpedientesCliente({ expedientes, citas, doctores, tratamientos 
         )}
       </form>
 
+      {actual && <Evolucion key={actual.id} ficha={actual} />}
+
       <Card className="entrar entrar-3 border-border/50">
         <CardHeader>
           <div className="flex flex-col md:flex-row md:items-center justify-between gap-4">
@@ -388,7 +391,7 @@ export function ExpedientesCliente({ expedientes, citas, doctores, tratamientos 
 
       <ConditionDialog open={pieza !== null} onClose={() => setPieza(null)} toothId={pieza}
         currentCondition={piezas.find((p) => p.id === pieza)?.condition ?? "normal"} onSelect={marcar} />
-      <ConfirmarEliminacion abierto={!!borrar} que={`el expediente ${borrar?.no_ficha} de ${borrar?.paciente.nombre}`}
+      <ConfirmarEliminacion abierto={!!borrar} que={`el expediente ${borrar?.no_ficha} de ${borrar?.paciente.nombre}, con su evolución y sus imágenes`}
         onCancelar={() => setBorrar(null)}
         onConfirmar={() => {
           const e = borrar!

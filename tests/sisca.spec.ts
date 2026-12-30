@@ -240,6 +240,75 @@ test("odontóloga: expediente, odontograma y tratamientos", async ({ page }) => 
   await expect(page.getByText("tiene tratamientos registrados")).toBeVisible()
 })
 
+test("evolución del odontograma e imágenes del paciente", async ({ page }) => {
+  // El primer registro pasa a una visita anterior; solo el servidor puede cambiar el historial.
+  const servidor = createClient(URL_LOCAL, process.env.SUPABASE_SECRET_KEY!, { auth: { persistSession: false } })
+  const { data: movido } = await servidor.from("odontogram_history").update({ fecha: "2026-01-10" }).neq("fecha", "2000-01-01").select()
+  expect(movido).toHaveLength(1)
+  const c = await api(DOCTORA)
+  expect((await c.from("odontogram_history").update({ fecha: "2020-01-01" }).neq("fecha", "2000-01-01").select()).error).not.toBeNull()
+
+  await entrar(page, DOCTORA)
+  await ir(page, "Expedientes")
+  await page.getByRole("button", { name: "Editar EXP001" }).click()
+  await expect(page.getByText("Este es el primer registro.")).toBeVisible()
+  const estado = async (condicion: string) => {
+    await page.getByRole("button", { name: /^Pieza 16/ }).click()
+    await page.getByRole("dialog").getByRole("button", { name: condicion }).click()
+    await page.getByRole("button", { name: "Guardar", exact: true }).click()
+  }
+  await estado("Tratamiento")
+  const cambios = page.getByRole("list", { name: "Cambios" })
+  await expect(cambios.getByRole("listitem")).toHaveText(["16 Caries Tratamiento"])
+  await expect(page.getByRole("button", { name: "Antes, pieza 16: Caries (cambió)" })).toBeVisible()
+  await expect(page.getByRole("button", { name: "Después, pieza 16: Tratamiento (cambió)" })).toBeVisible()
+  // Volver al estado anterior el mismo día no deja un cambio falso.
+  await estado("Caries")
+  await expect(cambios).toHaveCount(0)
+  await estado("Tratamiento")
+  await expect(cambios.getByRole("listitem")).toHaveCount(1)
+
+  const subir = async (archivos: string[], tipo: string, fecha: string) => {
+    await page.getByRole("button", { name: "Subir imagen" }).click()
+    const d = page.getByRole("dialog")
+    await d.getByLabel("Archivos").setInputFiles(archivos)
+    await elegir(page, "Tipo", tipo)
+    await d.getByLabel("Fecha").fill(fecha)
+    await elegir(page, "Pieza", "Pieza 16")
+    await d.getByLabel("Nota").fill("Control")
+    await d.getByRole("button", { name: "Subir", exact: true }).click()
+  }
+  await subir(["README.md"], "Radiografía", "2026-01-10")
+  await expect(page.getByText('No se pudo leer "README.md"')).toBeVisible()
+  await page.getByRole("dialog").getByRole("button", { name: "Cancelar" }).click()
+  await subir(["public/apple-icon.png"], "Radiografía", "2026-01-10")
+  await expect(page.getByText("Imagen guardada.")).toBeVisible()
+  await subir(["public/apple-icon.png", "public/apple-icon.png"], "Fotografía", "2026-03-10")
+  await expect(page.getByText("2 imágenes guardadas.")).toBeVisible()
+  const lista = page.getByRole("list", { name: "Imágenes del paciente" })
+  await expect(lista.getByRole("listitem")).toHaveCount(3)
+  await expect.poll(() => lista.getByRole("img").first().evaluate((i: HTMLImageElement) => i.naturalWidth)).toBeGreaterThan(0)
+
+  await page.getByRole("checkbox", { name: /^Comparar Fotografía/ }).first().click()
+  await page.getByRole("checkbox", { name: /^Comparar Radiografía/ }).click()
+  await page.getByRole("button", { name: "Comparar (2 de 2)" }).click()
+  await expect(page.getByRole("dialog").locator("figure img")).toHaveCount(2)
+  await expect(page.getByRole("dialog").getByRole("figure").first()).toContainText("Radiografía, pieza 16, 10/01/2026")
+  await page.keyboard.press("Escape")
+
+  await page.getByRole("button", { name: /^Ver Fotografía/ }).first().click()
+  await page.getByRole("dialog").getByRole("button", { name: "Eliminar" }).click()
+  await page.getByRole("alertdialog").getByRole("button", { name: "Eliminar" }).click()
+  await expect(page.getByText("Imagen eliminada.")).toBeVisible()
+  await expect(lista.getByRole("listitem")).toHaveCount(2)
+  // El archivo se borra con la imagen, y uno que sigue en la ficha no se puede borrar aparte.
+  const { data: filas } = await c.from("clinical_images").select("record_id, ruta")
+  const espacio = c.storage.from("imagenes-clinicas")
+  await expect.poll(async () => (await espacio.list(filas![0].record_id)).data?.length).toBe(2)
+  await espacio.remove([filas![0].ruta])
+  expect((await espacio.list(filas![0].record_id)).data).toHaveLength(2)
+})
+
 test("ficha del paciente y reportes en PDF", async ({ page }) => {
   await entrar(page, ADMIN)
   await ir(page, "Expedientes")
@@ -285,12 +354,18 @@ test("copias: descargar, Excel, restaurar y rechazar archivos ajenos", async ({ 
   await (await descarga).saveAs("test-results/copia.xlsx")
   expect(readFileSync("test-results/copia.xlsx").subarray(0, 2).toString()).toBe("PK")
   descarga = page.waitForEvent("download")
+  await page.getByRole("button", { name: /Descargar imágenes/ }).click()
+  await (await descarga).saveAs("test-results/imagenes.zip")
+  const zip = readFileSync("test-results/imagenes.zip").toString("latin1")
+  expect(zip.match(/EXP001[^/]*\/2026-0[13]-10[^/]*?\.jpg/g)!.length).toBeGreaterThanOrEqual(2)
+  descarga = page.waitForEvent("download")
   await page.getByRole("button", { name: /Descargar copia completa/ }).click()
   await (await descarga).saveAs("test-results/copia.json")
   await expect(page.getByText("nunca")).toHaveCount(0)
 
   // Se pierden datos y aparecen otros: restaurar deja todo como en la copia.
   await c.from("treatments").delete().eq("tratamiento", "Resina")
+  await c.from("clinical_images").delete().eq("tipo", "Radiografía")
   await c.from("appointments").update({ estado: "Cancelada" }).eq("no_cita", "CIT001")
   await c.from("patients").insert({ nombre: "Paciente Posterior" })
   expect(await contenido()).not.toBe(antes)
@@ -317,13 +392,22 @@ test("copias: descargar, Excel, restaurar y rechazar archivos ajenos", async ({ 
   await expect(page.getByText("Copia restaurada.")).toBeVisible()
   expect(await contenido()).toBe(antes)
 
+  // Una copia de antes de la evolución también sirve: el historial empieza con el estado de la copia.
+  const vieja = JSON.parse(readFileSync("test-results/copia.json", "utf8"))
+  delete vieja.tablas.odontogram_history
+  delete vieja.tablas.clinical_images
+  expect((await c.rpc("restaurar_respaldo", { datos: vieja })).error).toBeNull()
+  expect((await c.from("odontogram_history").select("piezas")).data).toEqual([{ piezas: [{ id: 16, condition: "tratamiento" }] }])
+  expect((await c.rpc("restaurar_respaldo", { datos: JSON.parse(readFileSync("test-results/copia.json", "utf8")) })).error).toBeNull()
+  expect(await contenido()).toBe(antes)
+
   // La numeración sigue y la restauración queda como un solo evento.
   const { data: nueva } = await c.from("treatments").select("record_id").limit(1).single()
   const { data: t } = await c.from("treatments").insert({ record_id: nueva!.record_id, fecha_tratamiento: "2027-01-20", tratamiento: "Limpieza", valor: 1 }).select().single()
   expect(t.no_tratamiento).toBe("TRT003")
   await c.from("treatments").delete().eq("id", t.id)
   const { data: eventos } = await c.from("audit_log").select("accion, usuario_email").order("id", { ascending: false }).eq("accion", "RESTAURAR")
-  expect(eventos).toEqual([{ accion: "RESTAURAR", usuario_email: ADMIN }])
+  expect(eventos).toEqual(Array(3).fill({ accion: "RESTAURAR", usuario_email: ADMIN }))
 })
 
 test("asistente: solo citas, sin eliminar, en pantalla y en la base", async ({ page }) => {
@@ -339,9 +423,14 @@ test("asistente: solo citas, sin eliminar, en pantalla y en la base", async ({ p
   await expect(page.getByRole("button", { name: "Eliminar" })).toHaveCount(0)
 
   const c = await api(ASISTENTE)
-  for (const t of ["clinical_records", "tooth_conditions", "treatments", "audit_log", "roles", "permissions", "role_permissions"]) {
+  for (const t of ["clinical_records", "tooth_conditions", "odontogram_history", "clinical_images", "treatments", "audit_log", "roles", "permissions", "role_permissions"]) {
     expect((await c.from(t).select("*")).data, t).toEqual([])
   }
+  const jpg = new Blob(["x"], { type: "image/jpeg" })
+  const ficha = (await (await api(ADMIN)).from("clinical_images").select("ruta, record_id").limit(1).single()).data!
+  expect((await c.storage.from("imagenes-clinicas").download(ficha.ruta)).error).not.toBeNull()
+  expect((await c.storage.from("imagenes-clinicas").upload("prueba/x.jpg", jpg)).error).not.toBeNull()
+  expect((await c.rpc("anotar_odontograma", { rid: ficha.record_id })).error).not.toBeNull()
   expect((await c.from("profiles").select("id")).data).toHaveLength(1)
   expect((await c.from("appointments").delete().neq("no_cita", "").select()).data).toEqual([])
   const yo = (await c.auth.getUser()).data.user!.id
@@ -355,7 +444,7 @@ test("asistente: solo citas, sin eliminar, en pantalla y en la base", async ({ p
   expect(intento.data).toEqual({ ok: false, error: "No tienes permiso para gestionar usuarios." })
 
   const anonimo = createClient(URL_LOCAL, PUBLICA, { auth: { persistSession: false } })
-  for (const t of ["patients", "appointments", "profiles", "clinical_records", "audit_log"]) {
+  for (const t of ["patients", "appointments", "profiles", "clinical_records", "odontogram_history", "clinical_images", "audit_log"]) {
     expect((await anonimo.from(t).select("*")).data ?? [], t).toEqual([])
   }
   expect((await anonimo.rpc("mi_sesion")).error).not.toBeNull()

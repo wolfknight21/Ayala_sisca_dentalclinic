@@ -22,6 +22,9 @@ const almacen = {
   },
 }
 
+/** Espacio privado de Storage con las fotos y radiografías. */
+export const ESPACIO_IMAGENES = "imagenes-clinicas"
+
 export const CLAVE_SESION = "sisca-sesion"
 export const olvidarSesion = () => almacen.removeItem(CLAVE_SESION)
 

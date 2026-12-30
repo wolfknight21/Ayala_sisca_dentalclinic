@@ -1,7 +1,7 @@
 "use client"
 
 import { useEffect, useState } from "react"
-import { Download, FileSpreadsheet, Loader2, RotateCcw } from "lucide-react"
+import { Download, FileSpreadsheet, Images, Loader2, RotateCcw } from "lucide-react"
 import { toast } from "sonner"
 import { Pagina } from "@/components/shared/pagina"
 import {
@@ -13,12 +13,13 @@ import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card"
 import { Input } from "@/components/ui/input"
 import { obtenerRespaldo, restaurarRespaldo } from "@/lib/actions/respaldo"
 import { descargarExcel } from "@/lib/excel"
+import { zipImagenes } from "@/lib/imagenes"
 import { formatoFechaHora } from "@/lib/fechas"
 import { esquemaRespaldo, type Respaldo } from "@/lib/respaldo"
 import { descargar } from "@/lib/utils"
 
 const CLAVE = "sisca_ultima_copia"
-type Tarea = "json" | "excel" | "restaurar"
+type Tarea = "json" | "excel" | "imagenes" | "restaurar"
 
 const nombreArchivo = (creado: string) =>
   `copia-de-seguridad-${new Date(creado).toLocaleString("sv-SE", { timeZone: "America/Guatemala" }).replace(" ", "-").replaceAll(":", "")}`
@@ -95,8 +96,18 @@ export function CopiasCliente() {
               })}>
                 {tarea === "excel" ? <Loader2 className="animate-spin" /> : <FileSpreadsheet />} Descargar todo en Excel
               </Button>
+              <Button variant="outline" disabled={!!tarea} onClick={() => ejecutar("imagenes", async () => {
+                const copia = await obtenerRespaldo()
+                if (!copia.tablas.clinical_images.length) return void toast.info("Todavía no hay imágenes guardadas.")
+                const { zip, faltantes } = await zipImagenes(copia)
+                descargar(`${nombreArchivo(copia.creado).replace("copia-de-seguridad", "imagenes")}.zip`, zip)
+                if (faltantes) toast.warning(`No se pudieron descargar ${faltantes} imágenes. Inténtalo de nuevo.`)
+              })}>
+                {tarea === "imagenes" ? <Loader2 className="animate-spin" /> : <Images />} Descargar imágenes (.zip)
+              </Button>
             </div>
-            <p className="text-xs text-muted-foreground">El Excel sirve para consultar los datos. Para restaurar se necesita el archivo .json.</p>
+            <p className="text-xs text-muted-foreground">El Excel sirve para consultar los datos. Para restaurar se necesita el archivo .json.
+              Las fotos y radiografías no van dentro del .json: descárgalas aparte con el botón de imágenes.</p>
           </CardContent>
         </Card>
 
@@ -105,7 +116,7 @@ export function CopiasCliente() {
           <CardContent className="space-y-4">
             <p className="text-sm text-muted-foreground">
               Reemplaza <strong>todos</strong> los datos actuales por los del archivo: pacientes, citas, expedientes, odontogramas,
-              tratamientos y configuración del negocio. Se conservan los usuarios, los roles y la auditoría.
+              evolución, tratamientos y configuración del negocio. Las imágenes vuelven a su ficha si no se han eliminado del sistema. Se conservan los usuarios, los roles y la auditoría.
             </p>
             <Input key={campo} type="file" accept=".json,application/json" aria-label="Archivo de la copia" disabled={!!tarea}
               onChange={(e) => void elegir(e.target.files?.[0])} />
